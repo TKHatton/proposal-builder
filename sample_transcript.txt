@@ -1,0 +1,45 @@
+Meeting Transcript - Discovery Call with Sarah Johnson
+Date: 2026-08-19
+Duration: 45 minutes
+
+Sarah: Hi, thanks for taking the time to meet with me today.
+
+You: Absolutely, Sarah. I'm excited to learn more about your business. Tell me a bit about what you do and what challenges you're facing.
+
+Sarah: So I run a small consulting firm, about 15 people. We do strategy consulting for mid-size businesses. The main problem is... we're drowning in administrative work. I spend maybe 3-4 hours a day just on follow-ups, scheduling, sending reminders. My team is the same way.
+
+You: That's a lot of time. What does that follow-up process look like right now?
+
+Sarah: Well, we meet with a client, take notes in Google Docs, then I have to manually send a summary email, create tasks in Asana, update our CRM which is HubSpot, and then... I always forget to follow up. Or I do it late. Clients have complained about feeling forgotten.
+
+You: So the pain points are really around follow-up consistency and the manual work of moving information between systems?
+
+Sarah: Exactly. And we also want to do a weekly newsletter to our clients, but nobody has time to write it. We have all this great content from our consulting work, but it just sits in Google Docs.
+
+You: Interesting. What tools are you currently using?
+
+Sarah: Google Workspace for everything - Docs, Gmail, Calendar. HubSpot for CRM. Asana for project management. Slack for internal communication. That's about it.
+
+You: And what would your ideal solution look like?
+
+Sarah: I want... after every client meeting, I want to just upload the transcript or notes, and have it automatically send a summary to the client, create the tasks in Asana, update HubSpot, and schedule a follow-up reminder for me. Like, I shouldn't have to think about it.
+
+You: That makes sense. And the newsletter?
+
+Sarah: Yeah, I want it to pull from our recent Google Docs, summarize the key insights, and draft a newsletter. I should just have to review it and hit send. Maybe once a week.
+
+You: Got it. Any technical requirements or constraints?
+
+Sarah: We're a Google shop, so we want to stay in that ecosystem as much as possible. But we're open to whatever works best. Budget is probably... I don't know, a few thousand to set it up? And then maybe a few hundred a month to maintain?
+
+You: That's very reasonable. Timeline?
+
+Sarah: Ideally within the next month. We're heading into our busy season and I need this running before then.
+
+You: Perfect. So to summarize, you need: automated post-meeting workflows that integrate Google Docs, Gmail, HubSpot, and Asana. Plus an automated weekly newsletter system. All with minimal manual intervention.
+
+Sarah: Yes, exactly. That would save us probably 15-20 hours a week across the team.
+
+You: That's significant. I can definitely build this for you. Let me put together a proposal and we can get started.
+
+Sarah: Amazing. Thank you so much.

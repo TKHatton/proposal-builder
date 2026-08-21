@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SignalFlow - Client Automation Pipeline</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+        
+        h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .upload-section {
+            text-align: center;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 12px;
+            padding: 60px 20px;
+            margin: 20px 0;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .upload-area:hover {
+            background: #f8f9ff;
+            border-color: #764ba2;
+        }
+        
+        .upload-area.dragover {
+            background: #f0f4ff;
+            border-color: #764ba2;
+            transform: scale(1.02);
+        }
+        
+        .upload-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1em;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            margin: 10px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .results {
+            display: none;
+        }
+        
+        .results.active {
+            display: block;
+        }
+        
+        .section {
+            margin: 30px 0;
+        }
+        
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.8em;
+        }
+        
+        .section h3 {
+            color: #764ba2;
+            margin: 20px 0 10px;
+            font-size: 1.3em;
+        }
+        
+        ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        ul li {
+            padding: 10px;
+            margin: 5px 0;
+            background: #f8f9ff;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+        }
+        
+        .file-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .file-item {
+            background: #f8f9ff;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #764ba2;
+        }
+        
+        .file-item strong {
+            color: #667eea;
+            display: block;
+            margin-bottom: 5px;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+        
+        .projects-list {
+            margin-top: 40px;
+        }
+        
+        .project-item {
+            background: #f8f9ff;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .project-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .project-item h3 {
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+        
+        .project-item p {
+            color: #666;
+            font-size: 0.9em;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚀 SignalFlow</h1>
+            <p class="subtitle">Client Automation Pipeline</p>
+        </header>
+        
+        <div class="card upload-section">
+            <h2>Upload Meeting Transcript</h2>
+            <p>Drop your transcript file here or click to browse</p>
+            
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📄</div>
+                <p>Drag & drop your transcript file here</p>
+                <p>or</p>
+                <button class="btn" onclick="document.getElementById('fileInput').click()">
+                    Choose File
+                </button>
+                <input type="file" id="fileInput" accept=".txt,.md" />
+            </div>
+            
+            <div id="fileInfo" class="hidden">
+                <p><strong>Selected:</strong> <span id="fileName"></span></p>
+                <button class="btn" id="processBtn" onclick="processTranscript()">
+                    Process Transcript
+                </button>
+            </div>
+        </div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <h3>Analyzing transcript and building automation system...</h3>
+            <p>This may take a minute</p>
+        </div>
+        
+        <div class="results" id="results">
+            <div class="card">
+                <h2>✅ System Generated Successfully!</h2>
+                
+                <div class="section">
+                    <h2>Client Information</h2>
+                    <p><strong>Client:</strong> <span id="clientName"></span></p>
+                    <p><strong>Business Type:</strong> <span id="businessType"></span></p>
+                </div>
+                
+                <div class="section">
+                    <h2>Pain Points Identified</h2>
+                    <ul id="painPoints"></ul>
+                </div>
+                
+                <div class="section">
+                    <h2>Current Tools</h2>
+                    <ul id="currentTools"></ul>
+                </div>
+                
+                <div class="section">
+                    <h2>Desired Automations</h2>
+                    <ul id="desiredAutomations"></ul>
+                </div>
+                
+                <div class="section">
+                    <h2>System Architecture</h2>
+                    <h3 id="systemName"></h3>
+                    <p><strong>Estimated Hours:</strong> <span id="estimatedHours"></span></p>
+                    
+                    <h3>Tech Stack</h3>
+                    <ul id="techStack"></ul>
+                    
+                    <h3>API Integrations</h3>
+                    <ul id="apiIntegrations"></ul>
+                </div>
+                
+                <div class="section">
+                    <h2>Generated Code Files</h2>
+                    <div class="file-list" id="codeFiles"></div>
+                </div>
+                
+                <div class="actions">
+                    <button class="btn" onclick="downloadProject()">
+                        📦 Download Complete Project
+                    </button>
+                    <button class="btn" onclick="generateWelcomePacket()">
+                        📋 Generate Welcome Packet
+                    </button>
+                    <button class="btn" onclick="resetPipeline()">
+                        🔄 Process Another Transcript
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card projects-list">
+            <h2>Previous Projects</h2>
+            <div id="projectsList"></div>
+        </div>
+    </div>
+    
+    <script>
+        let currentProjectId = null;
+        let selectedFile = null;
+        
+        // Drag and drop
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+        
+        function handleFile(file) {
+            selectedFile = file;
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileInfo').classList.remove('hidden');
+        }
+        
+        async function processTranscript() {
+            if (!selectedFile) return;
+            
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('results').classList.remove('active');
+            
+            try {
+                const response = await fetch('/api/upload-transcript', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                currentProjectId = data.project_id;
+                
+                displayResults(data);
+                
+                document.getElementById('loading').classList.remove('active');
+                document.getElementById('results').classList.add('active');
+                
+            } catch (error) {
+                alert('Error processing transcript: ' + error.message);
+                document.getElementById('loading').classList.remove('active');
+            }
+        }
+        
+        function displayResults(data) {
+            const req = data.requirements;
+            const arch = data.architecture;
+            
+            document.getElementById('clientName').textContent = req.client_name || 'Unknown';
+            document.getElementById('businessType').textContent = req.business_type || 'Unknown';
+            
+            // Lists
+            populateList('painPoints', req.pain_points);
+            populateList('currentTools', req.current_tools);
+            populateList('desiredAutomations', req.desired_automations);
+            populateList('techStack', arch.tech_stack);
+            populateList('apiIntegrations', arch.api_integrations);
+            
+            document.getElementById('systemName').textContent = arch.system_name || 'Automation System';
+            document.getElementById('estimatedHours').textContent = arch.estimated_hours || 'N/A';
+            
+            // Code files
+            const filesContainer = document.getElementById('codeFiles');
+            filesContainer.innerHTML = '';
+            data.code_files.forEach(file => {
+                const div = document.createElement('div');
+                div.className = 'file-item';
+                div.innerHTML = `<strong>${file}</strong><p>Python code file</p>`;
+                filesContainer.appendChild(div);
+            });
+        }
+        
+        function populateList(elementId, items) {
+            const list = document.getElementById(elementId);
+            list.innerHTML = '';
+            if (items && items.length > 0) {
+                items.forEach(item => {
+                    const li = document.createElement('li');
+                    li.textContent = item;
+                    list.appendChild(li);
+                });
+            } else {
+                list.innerHTML = '<li>None identified</li>';
+            }
+        }
+        
+        function downloadProject() {
+            if (!currentProjectId) return;
+            window.open(`/api/project/${currentProjectId}/download`, '_blank');
+        }
+        
+        function generateWelcomePacket() {
+            if (!currentProjectId) return;
+            window.open(`/api/project/${currentProjectId}/welcome-packet`, '_blank');
+        }
+        
+        function resetPipeline() {
+            document.getElementById('results').classList.remove('active');
+            document.getElementById('fileInfo').classList.add('hidden');
+            selectedFile = null;
+            fileInput.value = '';
+            currentProjectId = null;
+        }
+        
+        // Load projects on page load
+        async function loadProjects() {
+            try {
+                const response = await fetch('/api/projects');
+                const data = await response.json();
+                
+                const container = document.getElementById('projectsList');
+                container.innerHTML = '';
+                
+                if (data.projects.length === 0) {
+                    container.innerHTML = '<p style="text-align:center; color:#666;">No projects yet. Upload a transcript to get started!</p>';
+                    return;
+                }
+                
+                data.projects.forEach(project => {
+                    const div = document.createElement('div');
+                    div.className = 'project-item';
+                    div.innerHTML = `
+                        <h3>${project.client}</h3>
+                        <p>${project.business} • ${new Date(project.created).toLocaleDateString()}</p>
+                    `;
+                    div.onclick = () => viewProject(project.id);
+                    container.appendChild(div);
+                });
+                
+            } catch (error) {
+                console.error('Error loading projects:', error);
+            }
+        }
+        
+        async function viewProject(projectId) {
+            try {
+                const response = await fetch(`/api/project/${projectId}`);
+                const data = await response.json();
+                currentProjectId = projectId;
+                displayResults(data);
+                document.getElementById('results').classList.add('active');
+                window.scrollTo(0, document.getElementById('results').offsetTop);
+            } catch (error) {
+                alert('Error loading project: ' + error.message);
+            }
+        }
+        
+        loadProjects();
+    </script>
+</body>
+</html>
