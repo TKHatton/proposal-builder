@@ -24,5 +24,6 @@ wheels/
 .env
 uploads/
 projects/
+memory/
 *.db
 .DS_Store

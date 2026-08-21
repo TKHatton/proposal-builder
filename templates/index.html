@@ -180,6 +180,59 @@
             display: block;
             margin-bottom: 5px;
         }
+
+        .opportunity-note {
+            color: #666;
+            margin-bottom: 15px;
+        }
+
+        .opportunity-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+
+        .opportunity-item {
+            background: #f8f9ff;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .opportunity-item strong {
+            color: #667eea;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .opportunity-item p {
+            font-size: 0.9em;
+            color: #333;
+            margin-bottom: 6px;
+        }
+
+        .opportunity-item .why {
+            font-size: 0.85em;
+            color: #764ba2;
+            font-style: italic;
+        }
+
+        .next-steps-list {
+            padding-left: 20px;
+        }
+
+        .next-steps-list li {
+            background: #f8f9ff;
+            border-left: 4px solid #764ba2;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 8px 0;
+        }
+
+        .next-steps-list li strong {
+            color: #764ba2;
+        }
         
         .actions {
             display: flex;
@@ -299,6 +352,26 @@
                 </div>
                 
                 <div class="section">
+                    <h2>💡 Additional Opportunities</h2>
+                    <p class="opportunity-note">AI-suggested ideas beyond what was explicitly discussed - for your review, not automatically scoped into the build above.</p>
+
+                    <h3>Additional AI Agents</h3>
+                    <div class="opportunity-list" id="additionalAgents"></div>
+
+                    <h3>Additional Systems</h3>
+                    <div class="opportunity-list" id="additionalSystems"></div>
+
+                    <h3>AI Assistants</h3>
+                    <div class="opportunity-list" id="aiAssistants"></div>
+
+                    <h3>Other Opportunities</h3>
+                    <div class="opportunity-list" id="otherOpportunities"></div>
+
+                    <h3>Recommended Next Steps</h3>
+                    <ol class="next-steps-list" id="nextSteps"></ol>
+                </div>
+
+                <div class="section">
                     <h2>Generated Code Files</h2>
                     <div class="file-list" id="codeFiles"></div>
                 </div>
@@ -405,8 +478,16 @@
             populateList('apiIntegrations', arch.api_integrations);
             
             document.getElementById('systemName').textContent = arch.system_name || 'Automation System';
-            document.getElementById('estimatedHours').textContent = arch.estimated_hours || 'N/A';
-            
+            document.getElementById('estimatedHours').textContent = formatEstimatedHours(arch.estimated_hours);
+
+            // Additional opportunities
+            const opp = data.opportunities || {};
+            populateOpportunityList('additionalAgents', opp.additional_agents);
+            populateOpportunityList('additionalSystems', opp.additional_systems);
+            populateOpportunityList('aiAssistants', opp.ai_assistants);
+            populateOpportunityList('otherOpportunities', opp.other_opportunities);
+            populateNextSteps('nextSteps', opp.next_steps);
+
             // Code files
             const filesContainer = document.getElementById('codeFiles');
             filesContainer.innerHTML = '';
@@ -418,6 +499,24 @@
             });
         }
         
+        function formatEstimatedHours(value) {
+            if (value === null || value === undefined || value === '') return 'N/A';
+            if (typeof value === 'object') {
+                return Object.entries(value)
+                    .map(([key, val]) => `${key}: ${val}`)
+                    .join(', ');
+            }
+            return String(value);
+        }
+
+        function parseProjectDate(projectId) {
+            // project ids look like "20260821_150444" (YYYYMMDD_HHMMSS)
+            const match = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$/.exec(projectId);
+            if (!match) return null;
+            const [, year, month, day, hour, minute, second] = match;
+            return new Date(year, month - 1, day, hour, minute, second);
+        }
+
         function populateList(elementId, items) {
             const list = document.getElementById(elementId);
             list.innerHTML = '';
@@ -425,6 +524,49 @@
                 items.forEach(item => {
                     const li = document.createElement('li');
                     li.textContent = item;
+                    list.appendChild(li);
+                });
+            } else {
+                list.innerHTML = '<li>None identified</li>';
+            }
+        }
+
+        function populateOpportunityList(elementId, items) {
+            const container = document.getElementById(elementId);
+            container.innerHTML = '';
+            if (items && items.length > 0) {
+                items.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'opportunity-item';
+                    const name = document.createElement('strong');
+                    name.textContent = item.name || 'Untitled';
+                    const desc = document.createElement('p');
+                    desc.textContent = item.description || '';
+                    const why = document.createElement('p');
+                    why.className = 'why';
+                    why.textContent = item.why ? `Why: ${item.why}` : '';
+                    div.appendChild(name);
+                    div.appendChild(desc);
+                    div.appendChild(why);
+                    container.appendChild(div);
+                });
+            } else {
+                container.innerHTML = '<p style="color:#666;">None identified</p>';
+            }
+        }
+
+        function populateNextSteps(elementId, items) {
+            const list = document.getElementById(elementId);
+            list.innerHTML = '';
+            if (items && items.length > 0) {
+                items.forEach(item => {
+                    const li = document.createElement('li');
+                    const step = document.createElement('strong');
+                    step.textContent = item.step || 'Step';
+                    const rationale = document.createElement('div');
+                    rationale.textContent = item.rationale || '';
+                    li.appendChild(step);
+                    li.appendChild(rationale);
                     list.appendChild(li);
                 });
             } else {
@@ -467,9 +609,11 @@
                 data.projects.forEach(project => {
                     const div = document.createElement('div');
                     div.className = 'project-item';
+                    const projectDate = parseProjectDate(project.created);
+                    const dateLabel = projectDate ? projectDate.toLocaleDateString() : 'Unknown date';
                     div.innerHTML = `
                         <h3>${project.client}</h3>
-                        <p>${project.business} • ${new Date(project.created).toLocaleDateString()}</p>
+                        <p>${project.business} • ${dateLabel}</p>
                     `;
                     div.onclick = () => viewProject(project.id);
                     container.appendChild(div);

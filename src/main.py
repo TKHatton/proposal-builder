@@ -8,11 +8,13 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi import Request
+import re
 import shutil
 import os
 from pathlib import Path
 from datetime import datetime
 import json
+import yaml
 import anthropic
 from dotenv import load_dotenv
 from welcome_packet import generate_welcome_packet
@@ -25,11 +27,105 @@ app = FastAPI(title="SignalFlow - Client Automation Pipeline")
 templates = Jinja2Templates(directory="templates")
 UPLOAD_DIR = Path("uploads")
 PROJECTS_DIR = Path("projects")
+MEMORY_DIR = Path("memory")
+# Memory lives as plain markdown notes so the whole folder can be opened
+# directly as an Obsidian vault - one note per client project.
+VAULT_DIR = MEMORY_DIR / "vault"
 UPLOAD_DIR.mkdir(exist_ok=True)
 PROJECTS_DIR.mkdir(exist_ok=True)
+VAULT_DIR.mkdir(parents=True, exist_ok=True)
 
 # Initialize Claude client
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+
+
+def _truncate(text: str, length: int = 80) -> str:
+    text = str(text)
+    return text if len(text) <= length else text[:length].rstrip() + "..."
+
+
+def _slugify(text: str) -> str:
+    slug = re.sub(r'[^a-zA-Z0-9]+', '-', text or '').strip('-').lower()
+    return slug or 'unknown'
+
+
+def _read_frontmatter(path: Path) -> tuple[dict, str]:
+    text = path.read_text(encoding="utf-8")
+    if not text.startswith("---"):
+        return {}, text
+    parts = text.split("---", 2)
+    if len(parts) < 3:
+        return {}, text
+    try:
+        data = yaml.safe_load(parts[1]) or {}
+    except yaml.YAMLError:
+        data = {}
+    return data, parts[2]
+
+
+def write_memory_note(entry: dict) -> Path:
+    """Save this project as an Obsidian-readable markdown note in the vault."""
+    client_slug = _slugify(entry.get("client_name", "unknown"))
+    business_slug = _slugify(entry.get("business_type", "unknown"))
+    note_path = VAULT_DIR / f"{entry['project_id']}_{client_slug}.md"
+
+    pain_points = entry.get("pain_points") or []
+    opportunity_names = entry.get("opportunity_names") or []
+
+    frontmatter = {
+        "project_id": entry["project_id"],
+        "client": entry.get("client_name", "Unknown"),
+        "business_type": entry.get("business_type", "Unknown"),
+        "date": (entry.get("timestamp") or datetime.now().isoformat())[:10],
+        "tags": ["client-project", business_slug],
+        "pain_points": pain_points,
+        "opportunities_suggested": opportunity_names,
+    }
+
+    body_lines = [
+        f"# {entry.get('client_name', 'Unknown')}",
+        "",
+        f"**Business type:** {entry.get('business_type', 'Unknown')}",
+        "",
+        "## Pain Points",
+    ]
+    body_lines += [f"- {p}" for p in pain_points] or ["- None noted"]
+    body_lines += ["", "## Opportunities Suggested"]
+    body_lines += [f"- {name}" for name in opportunity_names] or ["- None noted"]
+    body_lines.append("")
+
+    note_text = "---\n" + yaml.safe_dump(frontmatter, sort_keys=False).strip() + "\n---\n\n" + "\n".join(body_lines)
+    note_path.write_text(note_text, encoding="utf-8")
+    return note_path
+
+
+def load_memory_digest(limit: int = 15) -> str:
+    """Summarize recent past projects (from the Obsidian vault) so new
+    suggestions can draw on what has come up for similar clients before."""
+    notes = sorted(VAULT_DIR.glob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
+    if not notes:
+        return "No past projects yet."
+
+    digest_lines = []
+    for note_path in notes:
+        frontmatter, _ = _read_frontmatter(note_path)
+        pain_points = frontmatter.get("pain_points") or []
+        opportunities = frontmatter.get("opportunities_suggested") or []
+        digest_lines.append(
+            f"- {frontmatter.get('business_type', 'Unknown business')}: "
+            f"pain points = {', '.join(pain_points[:3]) or 'none noted'}; "
+            f"previously suggested = {', '.join(opportunities[:5]) or 'none noted'}"
+        )
+    return "\n".join(digest_lines)
+
+
+def extract_opportunity_names(opportunities: dict) -> list:
+    names = []
+    for key in ("additional_agents", "additional_systems", "ai_assistants", "other_opportunities"):
+        for item in opportunities.get(key, []) or []:
+            if isinstance(item, dict) and item.get("name"):
+                names.append(item["name"])
+    return names
 
 
 class TranscriptAnalyzer:
@@ -61,13 +157,14 @@ Extract and return a JSON object with:
 Be specific and quote relevant parts of the transcript. Focus on automation opportunities."""
 
         message = self.client.messages.create(
-            model="claude-3-5-sonnet-20241022",
+            model="claude-sonnet-5",
+            thinking={"type": "disabled"},
             max_tokens=4000,
             messages=[{"role": "user", "content": prompt}]
         )
         
         # Parse the response
-        response_text = message.content[0].text
+        response_text = next((block.text for block in message.content if block.type == "text"), "")
         
         # Try to extract JSON from response
         try:
@@ -129,12 +226,13 @@ Focus on Python solutions. Avoid n8n/Make/Zapier unless absolutely necessary.
 Include specific Python libraries (e.g., requests, beautifulsoup4, schedule, etc.)"""
 
         message = self.client.messages.create(
-            model="claude-3-5-sonnet-20241022",
+            model="claude-sonnet-5",
+            thinking={"type": "disabled"},
             max_tokens=4000,
             messages=[{"role": "user", "content": prompt}]
         )
         
-        response_text = message.content[0].text
+        response_text = next((block.text for block in message.content if block.type == "text"), "")
         
         try:
             if "```json" in response_text:
@@ -201,46 +299,120 @@ Make the code production-ready with:
 - Type hints where appropriate"""
 
         message = self.client.messages.create(
-            model="claude-3-5-sonnet-20241022",
-            max_tokens=8000,
+            model="claude-sonnet-5",
+            thinking={"type": "disabled"},
+            max_tokens=20000,
             messages=[{"role": "user", "content": prompt}]
         )
-        
-        response_text = message.content[0].text
-        
-        # Parse code blocks
+
+        response_text = next((block.text for block in message.content if block.type == "text"), "")
+
+        # Parse code blocks. The model's format varies between requests
+        # (numbered heading, bold header, "filename:" label, etc.), and
+        # files like README.md often contain their own nested example
+        # fences. So split the response into per-file sections using the
+        # filename headers first, then take the first fenced block within
+        # each section - this keeps a nested fence in one file's section
+        # from bleeding into another file's content.
+        ext = r'py|txt|md|json|yaml|yml|cfg|ini|env|toml'
+        header_pattern = re.compile(
+            r'^\s{0,3}(?:#{1,4}\s*)?(?:\d+\.\s*)?\**'
+            r'(?:[Ff]ile(?:name)?\s*:?\s*)?\**`?([\w\-]+\.(?:' + ext + r'))`?\**\s*$',
+            re.MULTILINE
+        )
+        fence_pattern = re.compile(r'```[a-zA-Z]*\n(.*?)\n```', re.DOTALL)
+
         code_files = []
-        current_file = None
-        current_code = []
-        
-        for line in response_text.split('\n'):
-            if line.startswith('```python') or line.startswith('```'):
-                if current_file and current_code:
-                    code_files.append({
-                        'filename': current_file,
-                        'code': '\n'.join(current_code)
-                    })
-                    current_code = []
-                current_file = None
-            elif 'filename:' in line.lower() or '**file:' in line.lower():
-                # Extract filename
-                parts = line.split(':')
-                if len(parts) > 1:
-                    current_file = parts[1].strip().strip('*').strip()
-            elif current_file and line.strip():
-                current_code.append(line)
-        
-        # Add last file
-        if current_file and current_code:
-            code_files.append({
-                'filename': current_file,
-                'code': '\n'.join(current_code)
-            })
-        
+        # A bare filename with no markdown decoration at all (e.g. a
+        # docstring's first line naming its own file) shouldn't count as
+        # a header - only lines that are actually formatted as one do.
+        headers = [
+            m for m in header_pattern.finditer(response_text)
+            if m.group(0).strip() != m.group(1)
+        ]
+        for idx, header_match in enumerate(headers):
+            filename = header_match.group(1)
+            section_start = header_match.end()
+            section_end = headers[idx + 1].start() if idx + 1 < len(headers) else len(response_text)
+            section_text = response_text[section_start:section_end]
+
+            fence_match = fence_pattern.search(section_text)
+            if fence_match:
+                code_files.append({
+                    'filename': filename,
+                    'code': fence_match.group(1)
+                })
+
         return {
             'files': code_files,
             'total_files': len(code_files)
         }
+
+
+class OpportunityAdvisor:
+    """Surface opportunities beyond the literal automation request - other
+    agents, systems, and AI assistance that could help this client - drawing
+    on patterns noticed across past projects."""
+
+    def __init__(self):
+        self.client = client
+
+    async def suggest(self, requirements: dict, architecture: dict, memory_digest: str) -> dict:
+        prompt = f"""You are a consultant who has helped many small businesses adopt AI and automation. A client's transcript has already been analyzed, and one focused automation system is already being scoped for them. Now think more broadly about what else could help this specific client.
+
+REQUIREMENTS (what the client explicitly asked for):
+{json.dumps(requirements, indent=2)}
+
+SYSTEM ALREADY BEING BUILT:
+{json.dumps(architecture, indent=2)}
+
+PATTERNS FROM PAST CLIENT PROJECTS (context only - use if genuinely relevant to this client, don't force a fit):
+{memory_digest}
+
+Beyond what this client explicitly asked for, identify additional opportunities based on their business type and pain points. Consider:
+- Additional AI agents (e.g. a scheduling agent, a research agent, a follow-up agent)
+- Additional systems (e.g. a CRM, a content pipeline, a reporting dashboard)
+- AI assistants (e.g. an admin assistant, a customer-facing chatbot)
+- Any other automation, tooling, or process opportunity that would meaningfully help this specific business
+
+Return a JSON object with:
+1. additional_agents: list of {{"name": str, "description": str, "why": str}}
+2. additional_systems: list of {{"name": str, "description": str, "why": str}}
+3. ai_assistants: list of {{"name": str, "description": str, "why": str}}
+4. other_opportunities: list of {{"name": str, "description": str, "why": str}}
+5. next_steps: ordered list of {{"step": str, "rationale": str}} - a prioritized sequence for what to build or discuss next with this client
+
+Be specific to this client's business and pain points, not generic boilerplate. Each list should have 2-5 items."""
+
+        message = self.client.messages.create(
+            model="claude-sonnet-5",
+            thinking={"type": "disabled"},
+            max_tokens=4000,
+            messages=[{"role": "user", "content": prompt}]
+        )
+
+        response_text = next((block.text for block in message.content if block.type == "text"), "")
+
+        try:
+            if "```json" in response_text:
+                json_str = response_text.split("```json")[1].split("```")[0]
+            elif "```" in response_text:
+                json_str = response_text.split("```")[1].split("```")[0]
+            else:
+                json_str = response_text
+
+            opportunities = json.loads(json_str)
+        except Exception:
+            opportunities = {
+                "raw_suggestions": response_text,
+                "additional_agents": [],
+                "additional_systems": [],
+                "ai_assistants": [],
+                "other_opportunities": [],
+                "next_steps": []
+            }
+
+        return opportunities
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -259,7 +431,7 @@ async def upload_transcript(file: UploadFile = File(...)):
         shutil.copyfileobj(file.file, buffer)
     
     # Read transcript
-    transcript = file_path.read_text()
+    transcript = file_path.read_text(encoding="utf-8")
     
     # Analyze
     analyzer = TranscriptAnalyzer()
@@ -272,33 +444,52 @@ async def upload_transcript(file: UploadFile = File(...)):
     # Generate code
     generator = CodeGenerator()
     code = await generator.generate(architecture, requirements)
-    
+
+    # Surface broader opportunities, informed by past projects
+    memory_digest = load_memory_digest()
+    advisor = OpportunityAdvisor()
+    opportunities = await advisor.suggest(requirements, architecture, memory_digest)
+
     # Create project
     project_id = datetime.now().strftime("%Y%m%d_%H%M%S")
     project_dir = PROJECTS_DIR / project_id
     project_dir.mkdir()
-    
+
     # Save all data
-    with open(project_dir / "requirements.json", "w") as f:
+    with open(project_dir / "requirements.json", "w", encoding="utf-8") as f:
         json.dump(requirements, f, indent=2)
-    
-    with open(project_dir / "architecture.json", "w") as f:
+
+    with open(project_dir / "architecture.json", "w", encoding="utf-8") as f:
         json.dump(architecture, f, indent=2)
-    
+
+    with open(project_dir / "opportunities.json", "w", encoding="utf-8") as f:
+        json.dump(opportunities, f, indent=2)
+
     # Save generated code
     code_dir = project_dir / "code"
     code_dir.mkdir()
-    
+
     for file_data in code['files']:
         file_path = code_dir / file_data['filename']
-        with open(file_path, "w") as f:
+        with open(file_path, "w", encoding="utf-8") as f:
             f.write(file_data['code'])
-    
+
+    # Remember this project so future suggestions can draw on it
+    write_memory_note({
+        "project_id": project_id,
+        "client_name": requirements.get("client_name", "Unknown"),
+        "business_type": requirements.get("business_type", "Unknown"),
+        "pain_points": [_truncate(p) for p in (requirements.get("pain_points") or [])[:5]],
+        "opportunity_names": extract_opportunity_names(opportunities)[:8],
+        "timestamp": datetime.now().isoformat()
+    })
+
     return {
         "project_id": project_id,
         "requirements": requirements,
         "architecture": architecture,
-        "code_files": code['total_files']
+        "opportunities": opportunities,
+        "code_files": [file_data['filename'] for file_data in code['files']]
     }
 
 
@@ -310,18 +501,26 @@ async def get_project(project_id: str):
     if not project_dir.exists():
         raise HTTPException(status_code=404, detail="Project not found")
     
-    with open(project_dir / "requirements.json") as f:
+    with open(project_dir / "requirements.json", encoding="utf-8") as f:
         requirements = json.load(f)
     
-    with open(project_dir / "architecture.json") as f:
+    with open(project_dir / "architecture.json", encoding="utf-8") as f:
         architecture = json.load(f)
-    
+
+    opportunities_path = project_dir / "opportunities.json"
+    if opportunities_path.exists():
+        with open(opportunities_path, encoding="utf-8") as f:
+            opportunities = json.load(f)
+    else:
+        opportunities = {}
+
     code_files = list((project_dir / "code").glob("*"))
-    
+
     return {
         "project_id": project_id,
         "requirements": requirements,
         "architecture": architecture,
+        "opportunities": opportunities,
         "code_files": [f.name for f in code_files]
     }
 
@@ -367,10 +566,10 @@ async def get_welcome_packet(project_id: str):
     if not project_dir.exists():
         raise HTTPException(status_code=404, detail="Project not found")
     
-    with open(project_dir / "requirements.json") as f:
+    with open(project_dir / "requirements.json", encoding="utf-8") as f:
         requirements = json.load(f)
     
-    with open(project_dir / "architecture.json") as f:
+    with open(project_dir / "architecture.json", encoding="utf-8") as f:
         architecture = json.load(f)
     
     project_data = {
@@ -382,7 +581,7 @@ async def get_welcome_packet(project_id: str):
     
     # Save to file
     packet_path = project_dir / "welcome_packet.html"
-    with open(packet_path, "w") as f:
+    with open(packet_path, "w", encoding="utf-8") as f:
         f.write(html)
     
     from fastapi.responses import FileResponse
@@ -400,7 +599,7 @@ async def list_projects():
     for project_dir in PROJECTS_DIR.iterdir():
         if project_dir.is_dir():
             try:
-                with open(project_dir / "requirements.json") as f:
+                with open(project_dir / "requirements.json", encoding="utf-8") as f:
                     req = json.load(f)
                 projects.append({
                     "id": project_dir.name,
