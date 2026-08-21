@@ -233,6 +233,115 @@
         .next-steps-list li strong {
             color: #764ba2;
         }
+
+        .rationale-box {
+            background: #f0f4ff;
+            border-left: 4px solid #764ba2;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .build-item {
+            background: #f8f9ff;
+            border: 1px solid #e3e8ff;
+            border-left: 4px solid #667eea;
+            border-radius: 8px;
+            padding: 18px;
+            margin: 12px 0;
+        }
+
+        .build-item.start-here {
+            border-left-color: #2e9e5b;
+            background: #f2fbf5;
+        }
+
+        .build-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+
+        .build-head h4 {
+            color: #667eea;
+            font-size: 1.15em;
+            margin: 0;
+        }
+
+        .badge {
+            font-size: 0.75em;
+            padding: 3px 10px;
+            border-radius: 12px;
+            background: #e3e8ff;
+            color: #4a5aad;
+            white-space: nowrap;
+        }
+
+        .badge.first { background: #d6f5e1; color: #1d7a42; }
+        .badge.next { background: #fff0d4; color: #8a6100; }
+        .badge.later { background: #eceff5; color: #5a6472; }
+        .badge.impact-high { background: #ffe0e6; color: #a32540; }
+
+        .build-item p {
+            font-size: 0.92em;
+            margin-bottom: 8px;
+        }
+
+        .build-item .why {
+            color: #555;
+            font-style: italic;
+        }
+
+        .build-item .depends {
+            font-size: 0.82em;
+            color: #777;
+        }
+
+        .btn-small {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 9px 20px;
+            font-size: 0.9em;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        .btn-small:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .build-status {
+            display: inline-block;
+            margin-left: 10px;
+            font-size: 0.85em;
+            color: #2e9e5b;
+        }
+
+        .build-status.working { color: #8a6100; }
+        .build-status.failed { color: #a32540; }
+
+        .built-files {
+            margin-top: 10px;
+            font-size: 0.83em;
+            color: #444;
+            background: #fff;
+            border-radius: 6px;
+            padding: 10px;
+        }
+
+        .built-files code {
+            background: #eef1fb;
+            padding: 2px 6px;
+            border-radius: 3px;
+            margin-right: 5px;
+            display: inline-block;
+            margin-bottom: 4px;
+        }
         
         .actions {
             display: flex;
@@ -372,6 +481,20 @@
                 </div>
 
                 <div class="section">
+                    <h2>🔨 Recommended Build Order</h2>
+                    <p class="opportunity-note">What to actually make, in order, and why. Press Build to generate a ready-to-open project folder with a BUILD.md brief you can hand straight to Claude Code.</p>
+
+                    <div class="rationale-box" id="buildRationale"></div>
+
+                    <button class="btn" id="buildAllBtn" onclick="buildAllRecommended()">
+                        ⚡ Build All Recommended
+                    </button>
+                    <span class="build-status" id="buildAllStatus"></span>
+
+                    <div id="buildList"></div>
+                </div>
+
+                <div class="section">
                     <h2>Generated Code Files</h2>
                     <div class="file-list" id="codeFiles"></div>
                 </div>
@@ -488,6 +611,9 @@
             populateOpportunityList('otherOpportunities', opp.other_opportunities);
             populateNextSteps('nextSteps', opp.next_steps);
 
+            // Recommended build order
+            renderBuildPlan(data.build_plan || {}, data.builds || []);
+
             // Code files
             const filesContainer = document.getElementById('codeFiles');
             filesContainer.innerHTML = '';
@@ -499,6 +625,180 @@
             });
         }
         
+        function priorityClass(priority) {
+            const p = (priority || '').toLowerCase();
+            if (p.includes('first')) return 'first';
+            if (p.includes('next')) return 'next';
+            return 'later';
+        }
+
+        function renderBuildPlan(plan, existingBuilds) {
+            const rationale = document.getElementById('buildRationale');
+            const list = document.getElementById('buildList');
+            const builds = plan.recommended_builds || [];
+
+            rationale.textContent = plan.build_order_rationale || 'No sequencing rationale provided.';
+
+            const builtBySlug = {};
+            (existingBuilds || []).forEach(b => { builtBySlug[b.name] = b; });
+
+            list.innerHTML = '';
+            document.getElementById('buildAllBtn').disabled = builds.length === 0;
+
+            if (builds.length === 0) {
+                list.innerHTML = '<p style="color:#666;">No build plan available for this project.</p>';
+                return;
+            }
+
+            builds.forEach((item, idx) => {
+                const isStart = plan.start_here && item.name === plan.start_here;
+                const div = document.createElement('div');
+                div.className = 'build-item' + (isStart ? ' start-here' : '');
+
+                const head = document.createElement('div');
+                head.className = 'build-head';
+                const title = document.createElement('h4');
+                title.textContent = `${idx + 1}. ${item.name || 'Untitled'}`;
+                head.appendChild(title);
+
+                if (isStart) {
+                    const startBadge = document.createElement('span');
+                    startBadge.className = 'badge first';
+                    startBadge.textContent = '★ Start here';
+                    head.appendChild(startBadge);
+                }
+                if (item.priority) {
+                    const b = document.createElement('span');
+                    b.className = 'badge ' + priorityClass(item.priority);
+                    b.textContent = item.priority;
+                    head.appendChild(b);
+                }
+                if (item.effort) {
+                    const b = document.createElement('span');
+                    b.className = 'badge';
+                    b.textContent = 'effort: ' + item.effort;
+                    head.appendChild(b);
+                }
+                if (item.impact) {
+                    const b = document.createElement('span');
+                    b.className = 'badge' + (String(item.impact).toLowerCase() === 'high' ? ' impact-high' : '');
+                    b.textContent = 'impact: ' + item.impact;
+                    head.appendChild(b);
+                }
+                div.appendChild(head);
+
+                const what = document.createElement('p');
+                what.textContent = item.what_it_is || '';
+                div.appendChild(what);
+
+                const why = document.createElement('p');
+                why.className = 'why';
+                why.textContent = item.why_now ? `Why now: ${item.why_now}` : '';
+                div.appendChild(why);
+
+                if (item.depends_on && item.depends_on.length > 0) {
+                    const dep = document.createElement('p');
+                    dep.className = 'depends';
+                    dep.textContent = `Depends on: ${item.depends_on.join(', ')}`;
+                    div.appendChild(dep);
+                }
+
+                const status = document.createElement('span');
+                status.className = 'build-status';
+
+                const filesBox = document.createElement('div');
+                filesBox.className = 'built-files';
+                filesBox.style.display = 'none';
+
+                const btn = document.createElement('button');
+                btn.className = 'btn-small';
+                btn.textContent = '🔨 Build This';
+                btn.dataset.name = item.name || '';
+                btn.onclick = () => buildOne(item.name, btn, status, filesBox);
+
+                const existing = builtBySlug[item.name];
+                if (existing) {
+                    showBuiltFiles(filesBox, existing.files);
+                    status.textContent = '✓ Already built';
+                    btn.textContent = '🔄 Rebuild';
+                }
+
+                div.appendChild(btn);
+                div.appendChild(status);
+                div.appendChild(filesBox);
+                list.appendChild(div);
+            });
+        }
+
+        function showBuiltFiles(box, files) {
+            box.innerHTML = '<strong>Generated:</strong><br>' +
+                (files || []).map(f => `<code>${f}</code>`).join('');
+            box.style.display = 'block';
+        }
+
+        async function buildOne(name, btn, status, filesBox) {
+            btn.disabled = true;
+            status.className = 'build-status working';
+            status.textContent = '⏳ Building... (this takes a minute)';
+
+            try {
+                const response = await fetch(`/api/project/${currentProjectId}/build`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name })
+                });
+
+                if (!response.ok) {
+                    const err = await response.json().catch(() => ({}));
+                    throw new Error(err.detail || `Server returned ${response.status}`);
+                }
+
+                const data = await response.json();
+                showBuiltFiles(filesBox, data.files);
+                status.className = 'build-status';
+                status.textContent = '✓ Built';
+                btn.textContent = '🔄 Rebuild';
+                return true;
+            } catch (error) {
+                status.className = 'build-status failed';
+                status.textContent = '✗ ' + error.message;
+                return false;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function buildAllRecommended() {
+            const allBtn = document.getElementById('buildAllBtn');
+            const allStatus = document.getElementById('buildAllStatus');
+            const items = Array.from(document.querySelectorAll('#buildList .build-item'));
+
+            allBtn.disabled = true;
+            let done = 0;
+            let failed = 0;
+
+            for (let i = 0; i < items.length; i++) {
+                const item = items[i];
+                const btn = item.querySelector('.btn-small');
+                const status = item.querySelector('.build-status');
+                const filesBox = item.querySelector('.built-files');
+                const name = btn.dataset.name;
+                if (!name) { continue; }
+
+                allStatus.className = 'build-status working';
+                allStatus.textContent = `⏳ Building ${i + 1} of ${items.length}...`;
+
+                const ok = await buildOne(name, btn, status, filesBox);
+                if (ok) { done++; } else { failed++; }
+            }
+
+            allStatus.className = failed > 0 ? 'build-status failed' : 'build-status';
+            allStatus.textContent = failed > 0
+                ? `Built ${done}, ${failed} failed`
+                : `✓ All ${done} built`;
+            allBtn.disabled = false;
+        }
+
         function formatEstimatedHours(value) {
             if (value === null || value === undefined || value === '') return 'N/A';
             if (typeof value === 'object') {

@@ -119,6 +119,92 @@ def load_memory_digest(limit: int = 15) -> str:
     return "\n".join(digest_lines)
 
 
+def parse_code_files(response_text: str) -> list:
+    """Pull per-file code blocks out of a model response.
+
+    The model's format varies between requests (numbered heading, bold
+    header, "filename:" label, etc.), and files like README.md often
+    contain their own nested example fences. So split the response into
+    per-file sections using the filename headers first, then take the
+    first fenced block within each section - this keeps a nested fence in
+    one file's section from bleeding into another file's content.
+    """
+    ext = r'py|txt|md|json|yaml|yml|cfg|ini|env|toml|example'
+    header_pattern = re.compile(
+        r'^\s{0,3}(?:#{1,4}\s*)?(?:\d+\.\s*)?\**'
+        r'(?:[Ff]ile(?:name)?\s*:?\s*)?\**`?([\w\-./]+\.(?:' + ext + r'))`?\**\s*$',
+        re.MULTILINE
+    )
+    fence_pattern = re.compile(r'```[a-zA-Z]*\n(.*?)\n```', re.DOTALL)
+
+    code_files = []
+    # A bare filename with no markdown decoration at all (e.g. a
+    # docstring's first line naming its own file) shouldn't count as
+    # a header - only lines that are actually formatted as one do.
+    headers = [
+        m for m in header_pattern.finditer(response_text)
+        if m.group(0).strip() != m.group(1)
+    ]
+    for idx, header_match in enumerate(headers):
+        filename = header_match.group(1)
+        section_start = header_match.end()
+        section_end = headers[idx + 1].start() if idx + 1 < len(headers) else len(response_text)
+        section_text = response_text[section_start:section_end]
+
+        fence_match = fence_pattern.search(section_text)
+        if fence_match:
+            code_files.append({
+                'filename': filename,
+                'code': fence_match.group(1)
+            })
+
+    return code_files
+
+
+def parse_json_response(response_text: str, fallback: dict) -> dict:
+    """Extract a JSON object from a model response, falling back cleanly."""
+    try:
+        if "```json" in response_text:
+            json_str = response_text.split("```json")[1].split("```")[0]
+        elif "```" in response_text:
+            json_str = response_text.split("```")[1].split("```")[0]
+        else:
+            json_str = response_text
+        return json.loads(json_str)
+    except Exception:
+        result = dict(fallback)
+        result["raw_response"] = response_text
+        return result
+
+
+def list_existing_builds(project_dir: Path) -> list:
+    """Report which recommended builds have already been generated."""
+    builds_dir = project_dir / "builds"
+    if not builds_dir.exists():
+        return []
+
+    builds = []
+    for build_dir in sorted(builds_dir.iterdir()):
+        if not build_dir.is_dir():
+            continue
+        meta_path = build_dir / "_build.json"
+        meta = {}
+        if meta_path.exists():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                meta = {}
+        builds.append({
+            "slug": build_dir.name,
+            "name": meta.get("name", build_dir.name),
+            "files": sorted(
+                p.name for p in build_dir.glob("*")
+                if p.is_file() and p.name != "_build.json"
+            )
+        })
+    return builds
+
+
 def extract_opportunity_names(opportunities: dict) -> list:
     names = []
     for key in ("additional_agents", "additional_systems", "ai_assistants", "other_opportunities"):
@@ -159,10 +245,10 @@ Be specific and quote relevant parts of the transcript. Focus on automation oppo
         message = self.client.messages.create(
             model="claude-sonnet-5",
             thinking={"type": "disabled"},
-            max_tokens=4000,
+            max_tokens=8000,
             messages=[{"role": "user", "content": prompt}]
         )
-        
+
         # Parse the response
         response_text = next((block.text for block in message.content if block.type == "text"), "")
         
@@ -228,12 +314,12 @@ Include specific Python libraries (e.g., requests, beautifulsoup4, schedule, etc
         message = self.client.messages.create(
             model="claude-sonnet-5",
             thinking={"type": "disabled"},
-            max_tokens=4000,
+            max_tokens=20000,
             messages=[{"role": "user", "content": prompt}]
         )
-        
+
         response_text = next((block.text for block in message.content if block.type == "text"), "")
-        
+
         try:
             if "```json" in response_text:
                 json_str = response_text.split("```json")[1].split("```")[0]
@@ -241,7 +327,7 @@ Include specific Python libraries (e.g., requests, beautifulsoup4, schedule, etc
                 json_str = response_text.split("```")[1].split("```")[0]
             else:
                 json_str = response_text
-            
+
             architecture = json.loads(json_str)
         except:
             architecture = {
@@ -307,41 +393,7 @@ Make the code production-ready with:
 
         response_text = next((block.text for block in message.content if block.type == "text"), "")
 
-        # Parse code blocks. The model's format varies between requests
-        # (numbered heading, bold header, "filename:" label, etc.), and
-        # files like README.md often contain their own nested example
-        # fences. So split the response into per-file sections using the
-        # filename headers first, then take the first fenced block within
-        # each section - this keeps a nested fence in one file's section
-        # from bleeding into another file's content.
-        ext = r'py|txt|md|json|yaml|yml|cfg|ini|env|toml'
-        header_pattern = re.compile(
-            r'^\s{0,3}(?:#{1,4}\s*)?(?:\d+\.\s*)?\**'
-            r'(?:[Ff]ile(?:name)?\s*:?\s*)?\**`?([\w\-]+\.(?:' + ext + r'))`?\**\s*$',
-            re.MULTILINE
-        )
-        fence_pattern = re.compile(r'```[a-zA-Z]*\n(.*?)\n```', re.DOTALL)
-
-        code_files = []
-        # A bare filename with no markdown decoration at all (e.g. a
-        # docstring's first line naming its own file) shouldn't count as
-        # a header - only lines that are actually formatted as one do.
-        headers = [
-            m for m in header_pattern.finditer(response_text)
-            if m.group(0).strip() != m.group(1)
-        ]
-        for idx, header_match in enumerate(headers):
-            filename = header_match.group(1)
-            section_start = header_match.end()
-            section_end = headers[idx + 1].start() if idx + 1 < len(headers) else len(response_text)
-            section_text = response_text[section_start:section_end]
-
-            fence_match = fence_pattern.search(section_text)
-            if fence_match:
-                code_files.append({
-                    'filename': filename,
-                    'code': fence_match.group(1)
-                })
+        code_files = parse_code_files(response_text)
 
         return {
             'files': code_files,
@@ -387,7 +439,7 @@ Be specific to this client's business and pain points, not generic boilerplate. 
         message = self.client.messages.create(
             model="claude-sonnet-5",
             thinking={"type": "disabled"},
-            max_tokens=4000,
+            max_tokens=8000,
             messages=[{"role": "user", "content": prompt}]
         )
 
@@ -413,6 +465,113 @@ Be specific to this client's business and pain points, not generic boilerplate. 
             }
 
         return opportunities
+
+
+class BuildPlanner:
+    """Rank everything on the table - the core system plus the extra agents,
+    systems and assistants - into a recommended build order with reasoning,
+    so there is a clear answer to 'what should I actually make first?'"""
+
+    def __init__(self):
+        self.client = client
+
+    async def plan(self, requirements: dict, architecture: dict, opportunities: dict) -> dict:
+        prompt = f"""You are advising a consultant on what to actually build first for a client. Everything below is on the table. Your job is to recommend a concrete build order and justify it.
+
+CLIENT REQUIREMENTS:
+{json.dumps(requirements, indent=2)}
+
+CORE SYSTEM ALREADY SCOPED:
+{json.dumps(architecture, indent=2)}
+
+ADDITIONAL OPPORTUNITIES IDENTIFIED:
+{json.dumps(opportunities, indent=2)}
+
+Recommend which pieces to build, in what order, and why. Weigh: what unblocks other work, what delivers visible value fastest, what the client said matters most, what is cheap to build now versus expensive to retrofit later, and the client's stated timeline and budget signals.
+
+Return a JSON object with:
+1. recommended_builds: ordered list (highest priority first) of objects with:
+   - "name": short name of the thing to build
+   - "what_it_is": one sentence describing it
+   - "why_now": why it belongs at this position in the order, referencing this client's situation
+   - "priority": one of "build first", "build next", "build later"
+   - "effort": rough effort, e.g. "small (1-2 days)", "medium (1-2 weeks)", "large (3+ weeks)"
+   - "impact": one of "high", "medium", "low"
+   - "depends_on": list of other build names that should come first (empty list if none)
+2. build_order_rationale: 2-4 sentences explaining the overall sequencing logic
+3. start_here: the exact "name" from recommended_builds you would start with today
+
+Include 4-8 builds total. Draw from BOTH the core system and the additional opportunities - pick the pieces that genuinely matter for this client, not everything. Be specific to this client."""
+
+        message = self.client.messages.create(
+            model="claude-sonnet-5",
+            thinking={"type": "disabled"},
+            max_tokens=8000,
+            messages=[{"role": "user", "content": prompt}]
+        )
+
+        response_text = next((block.text for block in message.content if block.type == "text"), "")
+
+        return parse_json_response(response_text, {
+            "recommended_builds": [],
+            "build_order_rationale": "",
+            "start_here": ""
+        })
+
+
+class BuildGenerator:
+    """Turn one recommended build into a ready-to-open project folder plus a
+    BUILD.md brief written so Claude Code can pick up and continue the work."""
+
+    def __init__(self):
+        self.client = client
+
+    async def build(self, item: dict, requirements: dict, architecture: dict) -> dict:
+        prompt = f"""Generate a complete, ready-to-open Python starter project for ONE specific component of a client system.
+
+COMPONENT TO BUILD:
+{json.dumps(item, indent=2)}
+
+CLIENT CONTEXT:
+{json.dumps(requirements, indent=2)}
+
+WIDER SYSTEM IT FITS INTO:
+{json.dumps(architecture, indent=2)}
+
+Generate these files, each under its own markdown heading with the exact filename as the heading, followed by a single fenced code block:
+
+1. `main.py` - runnable entry point for this component
+2. `config.py` - configuration loaded from environment variables
+3. `core.py` - the main logic of this component
+4. `utils.py` - helper functions
+5. `requirements.txt` - pinned Python dependencies
+6. `.env.example` - every environment variable needed, with placeholder values and a comment for each
+7. `README.md` - what this is, how to install it, how to run it, what to configure
+8. `BUILD.md` - a handoff brief addressed to Claude Code
+
+The BUILD.md file is the most important one. Write it as direct instructions to Claude Code, an AI coding agent that will open this folder and continue the work. It must contain:
+- "## What this is" - the component's purpose in this client's business, in plain language
+- "## Current state" - exactly what the generated code already does and what is stubbed or faked
+- "## What to build next" - a numbered, specific, ordered task list to take this from starter to working
+- "## Integration points" - which external APIs/services this needs, and which other components it talks to
+- "## Gotchas" - anything non-obvious: rate limits, auth flows, data shapes, failure modes to handle
+
+Make the code genuinely runnable: real error handling, logging, type hints, and clear docstrings. Where an external API is needed, write a working client wrapper with the real call shape and mark unavailable credentials clearly rather than inventing fake endpoints."""
+
+        message = self.client.messages.create(
+            model="claude-sonnet-5",
+            thinking={"type": "disabled"},
+            max_tokens=20000,
+            messages=[{"role": "user", "content": prompt}]
+        )
+
+        response_text = next((block.text for block in message.content if block.type == "text"), "")
+        files = parse_code_files(response_text)
+
+        return {
+            "files": files,
+            "total_files": len(files)
+        }
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -450,6 +609,10 @@ async def upload_transcript(file: UploadFile = File(...)):
     advisor = OpportunityAdvisor()
     opportunities = await advisor.suggest(requirements, architecture, memory_digest)
 
+    # Rank everything into a recommended build order
+    planner = BuildPlanner()
+    build_plan = await planner.plan(requirements, architecture, opportunities)
+
     # Create project
     project_id = datetime.now().strftime("%Y%m%d_%H%M%S")
     project_dir = PROJECTS_DIR / project_id
@@ -464,6 +627,9 @@ async def upload_transcript(file: UploadFile = File(...)):
 
     with open(project_dir / "opportunities.json", "w", encoding="utf-8") as f:
         json.dump(opportunities, f, indent=2)
+
+    with open(project_dir / "build_plan.json", "w", encoding="utf-8") as f:
+        json.dump(build_plan, f, indent=2)
 
     # Save generated code
     code_dir = project_dir / "code"
@@ -489,6 +655,8 @@ async def upload_transcript(file: UploadFile = File(...)):
         "requirements": requirements,
         "architecture": architecture,
         "opportunities": opportunities,
+        "build_plan": build_plan,
+        "builds": [],
         "code_files": [file_data['filename'] for file_data in code['files']]
     }
 
@@ -514,6 +682,13 @@ async def get_project(project_id: str):
     else:
         opportunities = {}
 
+    build_plan_path = project_dir / "build_plan.json"
+    if build_plan_path.exists():
+        with open(build_plan_path, encoding="utf-8") as f:
+            build_plan = json.load(f)
+    else:
+        build_plan = {}
+
     code_files = list((project_dir / "code").glob("*"))
 
     return {
@@ -521,6 +696,8 @@ async def get_project(project_id: str):
         "requirements": requirements,
         "architecture": architecture,
         "opportunities": opportunities,
+        "build_plan": build_plan,
+        "builds": list_existing_builds(project_dir),
         "code_files": [f.name for f in code_files]
     }
 
@@ -535,27 +712,103 @@ async def download_project(project_id: str):
     
     # Create zip file
     import zipfile
-    zip_path = Path(f"/tmp/{project_id}.zip")
-    
+    import tempfile
+    zip_path = Path(tempfile.gettempdir()) / f"{project_id}.zip"
+
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
         # Add code files
         code_dir = project_dir / "code"
         if code_dir.exists():
             for file_path in code_dir.glob("*"):
-                zipf.write(file_path, f"code/{file_path.name}")
-        
+                if file_path.is_file():
+                    zipf.write(file_path, f"code/{file_path.name}")
+
+        # Add any generated builds, each in its own folder
+        builds_dir = project_dir / "builds"
+        if builds_dir.exists():
+            for build_dir in builds_dir.iterdir():
+                if not build_dir.is_dir():
+                    continue
+                for file_path in build_dir.glob("*"):
+                    if not file_path.is_file() or file_path.name == "_build.json":
+                        continue
+                    zipf.write(file_path, f"builds/{build_dir.name}/{file_path.name}")
+
         # Add metadata
-        for json_file in ["requirements.json", "architecture.json"]:
+        for json_file in ["requirements.json", "architecture.json", "opportunities.json", "build_plan.json"]:
             json_path = project_dir / json_file
             if json_path.exists():
                 zipf.write(json_path, json_file)
-    
+
     from fastapi.responses import FileResponse
     return FileResponse(
         zip_path,
         media_type="application/zip",
         filename=f"{project_id}_automation_system.zip"
     )
+
+
+@app.post("/api/project/{project_id}/build")
+async def build_component(project_id: str, payload: dict):
+    """Generate a ready-to-open starter project for one recommended build.
+
+    Builds run one item per request so the frontend can show progress and
+    each call stays well inside the API's non-streaming timeout.
+    """
+    project_dir = PROJECTS_DIR / project_id
+
+    if not project_dir.exists():
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    item_name = (payload or {}).get("name")
+    if not item_name:
+        raise HTTPException(status_code=400, detail="Missing build name")
+
+    with open(project_dir / "requirements.json", encoding="utf-8") as f:
+        requirements = json.load(f)
+
+    with open(project_dir / "architecture.json", encoding="utf-8") as f:
+        architecture = json.load(f)
+
+    build_plan_path = project_dir / "build_plan.json"
+    if not build_plan_path.exists():
+        raise HTTPException(status_code=400, detail="No build plan for this project")
+
+    with open(build_plan_path, encoding="utf-8") as f:
+        build_plan = json.load(f)
+
+    item = next(
+        (b for b in build_plan.get("recommended_builds", []) if b.get("name") == item_name),
+        None
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail=f"'{item_name}' is not in this project's build plan")
+
+    generator = BuildGenerator()
+    result = await generator.build(item, requirements, architecture)
+
+    if not result["files"]:
+        raise HTTPException(status_code=502, detail="Build produced no files - try again")
+
+    slug = _slugify(item_name)
+    build_dir = project_dir / "builds" / slug
+    build_dir.mkdir(parents=True, exist_ok=True)
+
+    for file_data in result["files"]:
+        # Keep generated filenames from escaping the build folder.
+        safe_name = Path(file_data["filename"]).name
+        with open(build_dir / safe_name, "w", encoding="utf-8") as f:
+            f.write(file_data["code"])
+
+    with open(build_dir / "_build.json", "w", encoding="utf-8") as f:
+        json.dump({"name": item_name, "built_at": datetime.now().isoformat()}, f, indent=2)
+
+    return {
+        "project_id": project_id,
+        "slug": slug,
+        "name": item_name,
+        "files": [Path(fd["filename"]).name for fd in result["files"]]
+    }
 
 
 @app.get("/api/project/{project_id}/welcome-packet")
