@@ -18,6 +18,8 @@ import yaml
 import anthropic
 from dotenv import load_dotenv
 from welcome_packet import generate_welcome_packet
+from proposal import generate_proposal
+from pricing import price_build_plan
 
 load_dotenv()
 
@@ -26,13 +28,17 @@ app = FastAPI(title="SignalFlow - Client Automation Pipeline")
 # Setup
 templates = Jinja2Templates(directory="templates")
 UPLOAD_DIR = Path("uploads")
-PROJECTS_DIR = Path("projects")
+# Each client gets one persistent folder; every transcript run for them adds
+# a dated entry inside it - clients/<client-slug>/<run-id>/ - so repeat
+# meetings with the same person land in one findable place instead of a new
+# orphaned project each time.
+CLIENTS_DIR = Path("clients")
 MEMORY_DIR = Path("memory")
 # Memory lives as plain markdown notes so the whole folder can be opened
 # directly as an Obsidian vault - one note per client project.
 VAULT_DIR = MEMORY_DIR / "vault"
 UPLOAD_DIR.mkdir(exist_ok=True)
-PROJECTS_DIR.mkdir(exist_ok=True)
+CLIENTS_DIR.mkdir(exist_ok=True)
 VAULT_DIR.mkdir(parents=True, exist_ok=True)
 
 # Initialize Claude client
@@ -47,6 +53,20 @@ def _truncate(text: str, length: int = 80) -> str:
 def _slugify(text: str) -> str:
     slug = re.sub(r'[^a-zA-Z0-9]+', '-', text or '').strip('-').lower()
     return slug or 'unknown'
+
+
+def resolve_run_dir(project_id: str) -> Path:
+    """project_id is 'client-slug/run-id'. Resolve it to a real directory,
+    refusing anything that isn't exactly one client folder plus one run
+    folder directly under CLIENTS_DIR."""
+    parts = [p for p in project_id.split("/") if p]
+    if len(parts) != 2:
+        raise HTTPException(status_code=400, detail="Invalid project id")
+    client_slug, run_id = parts
+    run_path = (CLIENTS_DIR / client_slug / run_id).resolve()
+    if CLIENTS_DIR.resolve() not in run_path.parents:
+        raise HTTPException(status_code=400, detail="Invalid project id")
+    return run_path
 
 
 def _read_frontmatter(path: Path) -> tuple[dict, str]:
@@ -67,7 +87,10 @@ def write_memory_note(entry: dict) -> Path:
     """Save this project as an Obsidian-readable markdown note in the vault."""
     client_slug = _slugify(entry.get("client_name", "unknown"))
     business_slug = _slugify(entry.get("business_type", "unknown"))
-    note_path = VAULT_DIR / f"{entry['project_id']}_{client_slug}.md"
+    # project_id is "client-slug/run-id" - the vault is flat, so key the
+    # note on the run id alone rather than letting the slash create folders.
+    run_id = entry["project_id"].rsplit("/", 1)[-1]
+    note_path = VAULT_DIR / f"{run_id}_{client_slug}.md"
 
     pain_points = entry.get("pain_points") or []
     opportunity_names = entry.get("opportunity_names") or []
@@ -613,10 +636,16 @@ async def upload_transcript(file: UploadFile = File(...)):
     planner = BuildPlanner()
     build_plan = await planner.plan(requirements, architecture, opportunities)
 
-    # Create project
-    project_id = datetime.now().strftime("%Y%m%d_%H%M%S")
-    project_dir = PROJECTS_DIR / project_id
-    project_dir.mkdir()
+    # Price the build plan - deterministic, no model call
+    pricing = price_build_plan(build_plan)
+
+    # File this under the client, not a bare timestamp, so repeat meetings
+    # with the same person land in one findable folder.
+    client_slug = _slugify(requirements.get("client_name", "unknown"))
+    run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+    project_id = f"{client_slug}/{run_id}"
+    project_dir = CLIENTS_DIR / client_slug / run_id
+    project_dir.mkdir(parents=True)
 
     # Save all data
     with open(project_dir / "requirements.json", "w", encoding="utf-8") as f:
@@ -630,6 +659,9 @@ async def upload_transcript(file: UploadFile = File(...)):
 
     with open(project_dir / "build_plan.json", "w", encoding="utf-8") as f:
         json.dump(build_plan, f, indent=2)
+
+    with open(project_dir / "pricing.json", "w", encoding="utf-8") as f:
+        json.dump(pricing, f, indent=2)
 
     # Save generated code
     code_dir = project_dir / "code"
@@ -656,64 +688,67 @@ async def upload_transcript(file: UploadFile = File(...)):
         "architecture": architecture,
         "opportunities": opportunities,
         "build_plan": build_plan,
+        "pricing": pricing,
         "builds": [],
         "code_files": [file_data['filename'] for file_data in code['files']]
     }
 
 
-@app.get("/api/project/{project_id}")
-async def get_project(project_id: str):
-    """Get project details"""
-    project_dir = PROJECTS_DIR / project_id
-    
-    if not project_dir.exists():
-        raise HTTPException(status_code=404, detail="Project not found")
-    
+def _load_project_bundle(project_dir: Path) -> dict:
+    """Read every JSON artifact for a run into one dict, tolerating the
+    ones (opportunities, build_plan, pricing) that only exist on runs
+    generated after those features shipped."""
     with open(project_dir / "requirements.json", encoding="utf-8") as f:
         requirements = json.load(f)
-    
+
     with open(project_dir / "architecture.json", encoding="utf-8") as f:
         architecture = json.load(f)
 
-    opportunities_path = project_dir / "opportunities.json"
-    if opportunities_path.exists():
-        with open(opportunities_path, encoding="utf-8") as f:
-            opportunities = json.load(f)
-    else:
-        opportunities = {}
+    def _load_optional(name: str, default):
+        path = project_dir / name
+        if not path.exists():
+            return default
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
 
-    build_plan_path = project_dir / "build_plan.json"
-    if build_plan_path.exists():
-        with open(build_plan_path, encoding="utf-8") as f:
-            build_plan = json.load(f)
-    else:
-        build_plan = {}
+    build_plan = _load_optional("build_plan.json", {})
 
-    code_files = list((project_dir / "code").glob("*"))
+    # Pricing is deterministic and costs nothing to recompute, so derive it
+    # from the build plan on every read. That way a pricing change applies
+    # to past runs too instead of leaving them frozen at old numbers.
+    if build_plan.get("recommended_builds"):
+        pricing = price_build_plan(build_plan)
+        stored_path = project_dir / "pricing.json"
+        try:
+            if not stored_path.exists() or json.loads(stored_path.read_text(encoding="utf-8")) != pricing:
+                with open(stored_path, "w", encoding="utf-8") as f:
+                    json.dump(pricing, f, indent=2)
+        except (OSError, json.JSONDecodeError):
+            pass
+    else:
+        pricing = _load_optional("pricing.json", {})
 
     return {
-        "project_id": project_id,
         "requirements": requirements,
         "architecture": architecture,
-        "opportunities": opportunities,
+        "opportunities": _load_optional("opportunities.json", {}),
         "build_plan": build_plan,
-        "builds": list_existing_builds(project_dir),
-        "code_files": [f.name for f in code_files]
+        "pricing": pricing,
     }
 
 
-@app.get("/api/project/{project_id}/download")
+@app.get("/api/project/{project_id:path}/download")
 async def download_project(project_id: str):
     """Download complete project as zip"""
-    project_dir = PROJECTS_DIR / project_id
-    
+    project_dir = resolve_run_dir(project_id)
+
     if not project_dir.exists():
         raise HTTPException(status_code=404, detail="Project not found")
-    
+
     # Create zip file
     import zipfile
     import tempfile
-    zip_path = Path(tempfile.gettempdir()) / f"{project_id}.zip"
+    zip_path = Path(tempfile.gettempdir()) / f"{_slugify(project_id)}.zip"
 
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
         # Add code files
@@ -735,7 +770,7 @@ async def download_project(project_id: str):
                     zipf.write(file_path, f"builds/{build_dir.name}/{file_path.name}")
 
         # Add metadata
-        for json_file in ["requirements.json", "architecture.json", "opportunities.json", "build_plan.json"]:
+        for json_file in ["requirements.json", "architecture.json", "opportunities.json", "build_plan.json", "pricing.json"]:
             json_path = project_dir / json_file
             if json_path.exists():
                 zipf.write(json_path, json_file)
@@ -744,18 +779,18 @@ async def download_project(project_id: str):
     return FileResponse(
         zip_path,
         media_type="application/zip",
-        filename=f"{project_id}_automation_system.zip"
+        filename=f"{_slugify(project_id)}_automation_system.zip"
     )
 
 
-@app.post("/api/project/{project_id}/build")
+@app.post("/api/project/{project_id:path}/build")
 async def build_component(project_id: str, payload: dict):
     """Generate a ready-to-open starter project for one recommended build.
 
     Builds run one item per request so the frontend can show progress and
     each call stays well inside the API's non-streaming timeout.
     """
-    project_dir = PROJECTS_DIR / project_id
+    project_dir = resolve_run_dir(project_id)
 
     if not project_dir.exists():
         raise HTTPException(status_code=404, detail="Project not found")
@@ -811,59 +846,107 @@ async def build_component(project_id: str, payload: dict):
     }
 
 
-@app.get("/api/project/{project_id}/welcome-packet")
+@app.get("/api/project/{project_id:path}/welcome-packet")
 async def get_welcome_packet(project_id: str):
-    """Generate welcome packet HTML"""
-    project_dir = PROJECTS_DIR / project_id
-    
+    """Generate the post-sale welcome packet HTML"""
+    project_dir = resolve_run_dir(project_id)
+
     if not project_dir.exists():
         raise HTTPException(status_code=404, detail="Project not found")
-    
-    with open(project_dir / "requirements.json", encoding="utf-8") as f:
-        requirements = json.load(f)
-    
-    with open(project_dir / "architecture.json", encoding="utf-8") as f:
-        architecture = json.load(f)
-    
-    project_data = {
-        "requirements": requirements,
-        "architecture": architecture
-    }
-    
-    html = generate_welcome_packet(project_data)
-    
-    # Save to file
+
+    bundle = _load_project_bundle(project_dir)
+    html = generate_welcome_packet(bundle)
+
     packet_path = project_dir / "welcome_packet.html"
     with open(packet_path, "w", encoding="utf-8") as f:
         f.write(html)
-    
+
     from fastapi.responses import FileResponse
     return FileResponse(
         packet_path,
         media_type="text/html",
-        filename=f"{project_id}_welcome_packet.html"
+        filename=f"{_slugify(project_id)}_welcome_packet.html"
     )
 
 
-@app.get("/api/projects")
-async def list_projects():
-    """List all projects"""
-    projects = []
-    for project_dir in PROJECTS_DIR.iterdir():
-        if project_dir.is_dir():
-            try:
-                with open(project_dir / "requirements.json", encoding="utf-8") as f:
-                    req = json.load(f)
-                projects.append({
-                    "id": project_dir.name,
-                    "client": req.get("client_name", "Unknown"),
-                    "business": req.get("business_type", "Unknown"),
-                    "created": project_dir.name
-                })
-            except:
-                pass
-    
-    return {"projects": projects}
+@app.get("/api/project/{project_id:path}/proposal")
+async def get_proposal(project_id: str):
+    """Generate the pre-sale client proposal HTML - priced options, plain
+    English, meant to go out before any work is agreed to."""
+    project_dir = resolve_run_dir(project_id)
+
+    if not project_dir.exists():
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    bundle = _load_project_bundle(project_dir)
+    html = generate_proposal(bundle)
+
+    proposal_path = project_dir / "proposal.html"
+    with open(proposal_path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    from fastapi.responses import FileResponse
+    return FileResponse(
+        proposal_path,
+        media_type="text/html",
+        filename=f"{_slugify(project_id)}_proposal.html"
+    )
+
+
+@app.get("/api/project/{project_id:path}")
+async def get_project(project_id: str):
+    """Get one run's full details"""
+    project_dir = resolve_run_dir(project_id)
+
+    if not project_dir.exists():
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    bundle = _load_project_bundle(project_dir)
+    code_files = list((project_dir / "code").glob("*"))
+
+    return {
+        "project_id": project_id,
+        **bundle,
+        "builds": list_existing_builds(project_dir),
+        "code_files": [f.name for f in code_files if f.is_file()]
+    }
+
+
+@app.get("/api/clients")
+async def list_clients():
+    """List every client, each with their run history, most-recent run first."""
+    clients = []
+    for client_path in sorted(CLIENTS_DIR.iterdir()):
+        if not client_path.is_dir():
+            continue
+
+        runs = sorted(
+            (d for d in client_path.iterdir() if d.is_dir()),
+            key=lambda d: d.name,
+            reverse=True
+        )
+        if not runs:
+            continue
+
+        try:
+            with open(runs[0] / "requirements.json", encoding="utf-8") as f:
+                latest_requirements = json.load(f)
+        except Exception:
+            latest_requirements = {}
+
+        clients.append({
+            "slug": client_path.name,
+            "name": latest_requirements.get("client_name", client_path.name),
+            "business": latest_requirements.get("business_type", "Unknown"),
+            "run_count": len(runs),
+            "runs": [
+                {"project_id": f"{client_path.name}/{r.name}", "run_id": r.name}
+                for r in runs
+            ]
+        })
+
+    clients.sort(key=lambda c: c["runs"][0]["run_id"], reverse=True)
+    return {"clients": clients}
 
 
 if __name__ == "__main__":

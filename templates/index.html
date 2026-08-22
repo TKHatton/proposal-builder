@@ -3,749 +3,554 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SignalFlow - Client Automation Pipeline</title>
+    <title>SignalFlow</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        :root {
+            --bone: #FAFAF7;
+            --paper: #F0EEE6;
+            --stone: #D6D2C4;
+            --slate: #6B6862;
+            --ink: #1F1F1C;
+            --ink-soft: #2C2C29;
+            --signal: #FF5C2A;
+            --signal-text: #BF3D14;
+            --muted: #A8A6A0;
         }
-        
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bone);
+            color: var(--ink);
+            line-height: 1.65;
+            font-size: 15px;
         }
-        
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
+
+        h1, h2, h3, h4 {
+            font-family: 'Inter Tight', -apple-system, sans-serif;
+            font-weight: 500;
+            letter-spacing: -0.02em;
         }
-        
+
+        .wrap { max-width: 1180px; margin: 0 auto; padding: 0 48px; }
+
+        .eyebrow {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 500;
+            font-size: 12px;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            color: var(--signal-text);
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        /* Masthead */
         header {
-            text-align: center;
-            color: white;
-            margin-bottom: 40px;
+            border-bottom: 1px solid var(--stone);
+            padding: 28px 0;
+            margin-bottom: 56px;
         }
-        
-        h1 {
-            font-size: 3em;
-            margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        header .wrap { display: flex; align-items: baseline; gap: 16px; }
+        .wordmark {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            font-size: 17px;
+            letter-spacing: -0.5px;
         }
-        
-        .subtitle {
-            font-size: 1.2em;
-            opacity: 0.9;
-        }
-        
-        .card {
-            background: white;
-            border-radius: 12px;
-            padding: 30px;
-            margin-bottom: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-        }
-        
-        .upload-section {
-            text-align: center;
-        }
-        
-        .upload-area {
-            border: 3px dashed #667eea;
-            border-radius: 12px;
-            padding: 60px 20px;
-            margin: 20px 0;
-            cursor: pointer;
-            transition: all 0.3s;
-        }
-        
-        .upload-area:hover {
-            background: #f8f9ff;
-            border-color: #764ba2;
-        }
-        
-        .upload-area.dragover {
-            background: #f0f4ff;
-            border-color: #764ba2;
-            transform: scale(1.02);
-        }
-        
-        .upload-icon {
-            font-size: 4em;
-            margin-bottom: 20px;
-        }
-        
-        .btn {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            padding: 15px 40px;
-            font-size: 1.1em;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: transform 0.2s;
-            margin: 10px;
-        }
-        
-        .btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
-        }
-        
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-        
-        .loading {
-            display: none;
-            text-align: center;
-            padding: 40px;
-        }
-        
-        .loading.active {
-            display: block;
-        }
-        
-        .spinner {
-            border: 4px solid #f3f3f3;
-            border-top: 4px solid #667eea;
-            border-radius: 50%;
-            width: 50px;
-            height: 50px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 20px;
-        }
-        
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-        
-        .results {
-            display: none;
-        }
-        
-        .results.active {
-            display: block;
-        }
-        
-        .section {
-            margin: 30px 0;
-        }
-        
-        .section h2 {
-            color: #667eea;
-            margin-bottom: 15px;
-            font-size: 1.8em;
-        }
-        
-        .section h3 {
-            color: #764ba2;
-            margin: 20px 0 10px;
-            font-size: 1.3em;
-        }
-        
-        ul {
-            list-style: none;
-            padding-left: 0;
-        }
-        
-        ul li {
-            padding: 10px;
-            margin: 5px 0;
-            background: #f8f9ff;
-            border-left: 4px solid #667eea;
-            border-radius: 4px;
-        }
-        
-        .file-list {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-            gap: 15px;
-            margin: 20px 0;
-        }
-        
-        .file-item {
-            background: #f8f9ff;
-            padding: 15px;
-            border-radius: 8px;
-            border-left: 4px solid #764ba2;
-        }
-        
-        .file-item strong {
-            color: #667eea;
-            display: block;
-            margin-bottom: 5px;
+        .wordmark .chev { color: var(--signal); }
+        .tagline { color: var(--slate); font-size: 14px; }
+
+        /* Panels */
+        .panel {
+            background: #ffffff;
+            border: 1px solid var(--stone);
+            border-radius: 10px;
+            padding: 32px;
+            margin-bottom: 24px;
         }
 
-        .opportunity-note {
-            color: #666;
-            margin-bottom: 15px;
-        }
-
-        .opportunity-list {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-            gap: 15px;
-            margin-bottom: 10px;
-        }
-
-        .opportunity-item {
-            background: #f8f9ff;
-            padding: 15px;
-            border-radius: 8px;
-            border-left: 4px solid #667eea;
-        }
-
-        .opportunity-item strong {
-            color: #667eea;
-            display: block;
-            margin-bottom: 5px;
-        }
-
-        .opportunity-item p {
-            font-size: 0.9em;
-            color: #333;
+        .panel > h2 {
+            font-size: clamp(22px, 3vw, 28px);
             margin-bottom: 6px;
         }
 
-        .opportunity-item .why {
-            font-size: 0.85em;
-            color: #764ba2;
-            font-style: italic;
+        .panel-note { color: var(--slate); font-size: 14px; margin-bottom: 20px; }
+
+        /* Upload */
+        .dropzone {
+            border: 1px dashed var(--stone);
+            border-radius: 8px;
+            padding: 48px 24px;
+            text-align: center;
+            background: var(--paper);
+            transition: border-color 160ms ease, background 160ms ease;
+            cursor: pointer;
+        }
+        .dropzone:hover, .dropzone.dragover {
+            border-color: var(--ink);
+            background: #ffffff;
+        }
+        .dropzone p { color: var(--slate); margin-bottom: 14px; }
+
+        input[type="file"] { display: none; }
+
+        .btn {
+            display: inline-block;
+            background: var(--ink);
+            color: var(--bone);
+            border: 1px solid var(--ink);
+            padding: 12px 24px;
+            font-family: 'Inter Tight', sans-serif;
+            font-weight: 500;
+            font-size: 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 160ms ease, opacity 160ms ease;
+        }
+        .btn:hover { transform: translateY(-2px); }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+        .btn.accent { background: var(--signal); border-color: var(--signal); }
+        .btn.ghost { background: transparent; color: var(--ink); border-color: var(--stone); }
+        .btn.ghost:hover { border-color: var(--ink); }
+
+        .btn-sm {
+            padding: 8px 16px;
+            font-size: 13px;
+            border-radius: 5px;
+            background: var(--ink);
+            color: var(--bone);
+            border: 1px solid var(--ink);
+            font-family: 'Inter Tight', sans-serif;
+            cursor: pointer;
+            transition: transform 160ms ease;
+        }
+        .btn-sm:hover { transform: translateY(-1px); }
+        .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+        .file-chosen {
+            margin-top: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .file-chosen .fname {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: var(--slate);
         }
 
-        .next-steps-list {
-            padding-left: 20px;
+        /* Loading */
+        .loading { display: none; text-align: center; padding: 56px 0; }
+        .loading.active { display: block; }
+        .bar {
+            width: 200px; height: 2px;
+            background: var(--stone);
+            margin: 0 auto 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        .bar::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            width: 40%;
+            background: var(--signal);
+            animation: slide 1.2s ease-in-out infinite;
+        }
+        @keyframes slide {
+            0% { left: -40%; }
+            100% { left: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .bar::after { animation: none; left: 0; }
+            .btn:hover, .btn-sm:hover { transform: none; }
         }
 
-        .next-steps-list li {
-            background: #f8f9ff;
-            border-left: 4px solid #764ba2;
-            border-radius: 4px;
-            padding: 10px;
+        /* Results */
+        .results { display: none; }
+        .results.active { display: block; }
+
+        .section { margin: 40px 0; }
+        .section h2 { font-size: clamp(20px, 2.6vw, 26px); margin-bottom: 14px; }
+        .section h3 { font-size: 16px; margin: 22px 0 10px; color: var(--ink); }
+
+        .kv { margin-bottom: 6px; }
+        .kv strong { font-weight: 500; }
+        .kv span { color: var(--slate); }
+
+        ul.plain { list-style: none; }
+        ul.plain li {
+            padding: 11px 14px;
+            margin: 7px 0;
+            background: var(--paper);
+            border-radius: 6px;
+            border-left: 2px solid var(--stone);
+            font-size: 14px;
+        }
+
+        .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+        .pill {
+            display: inline-block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--stone);
+            color: var(--slate);
+            white-space: nowrap;
+        }
+        .pill.dark { background: var(--ink); color: var(--bone); border-color: var(--ink); }
+        .pill.accent { background: var(--paper); color: var(--signal-text); }
+
+        /* Opportunity cards */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 14px;
+        }
+        .op-card {
+            background: var(--paper);
+            border: 1px solid var(--stone);
+            border-radius: 8px;
+            padding: 18px;
+            transition: transform 200ms ease, border-color 200ms ease;
+        }
+        .op-card:hover { transform: translateY(-3px); border-color: var(--ink); }
+        .op-card h4 { font-size: 15px; margin-bottom: 6px; }
+        .op-card p { font-size: 13.5px; margin-bottom: 6px; }
+        .op-card .why { color: var(--slate); font-style: italic; font-size: 13px; }
+
+        ol.steps { list-style: none; counter-reset: s; }
+        ol.steps li {
+            counter-increment: s;
+            position: relative;
+            padding: 14px 16px 14px 48px;
             margin: 8px 0;
+            background: var(--paper);
+            border-radius: 6px;
         }
-
-        .next-steps-list li strong {
-            color: #764ba2;
+        ol.steps li::before {
+            content: counter(s);
+            position: absolute; left: 14px; top: 16px;
+            width: 22px; height: 22px; border-radius: 50%;
+            background: var(--ink); color: var(--bone);
+            font-family: 'JetBrains Mono', monospace; font-size: 11px;
+            display: flex; align-items: center; justify-content: center;
         }
+        ol.steps li strong { display: block; margin-bottom: 3px; font-weight: 500; }
+        ol.steps li .r { color: var(--slate); font-size: 13.5px; }
 
-        .rationale-box {
-            background: #f0f4ff;
-            border-left: 4px solid #764ba2;
-            border-radius: 4px;
-            padding: 15px;
-            margin-bottom: 20px;
+        /* Build order */
+        .rationale {
+            background: var(--paper);
+            border-left: 2px solid var(--signal);
+            border-radius: 6px;
+            padding: 18px;
+            margin-bottom: 18px;
+            font-size: 14px;
         }
 
         .build-item {
-            background: #f8f9ff;
-            border: 1px solid #e3e8ff;
-            border-left: 4px solid #667eea;
+            background: #ffffff;
+            border: 1px solid var(--stone);
             border-radius: 8px;
-            padding: 18px;
+            padding: 20px;
             margin: 12px 0;
         }
-
-        .build-item.start-here {
-            border-left-color: #2e9e5b;
-            background: #f2fbf5;
-        }
+        .build-item.start { border-color: var(--ink); border-left: 3px solid var(--signal); }
 
         .build-head {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-bottom: 8px;
+            display: flex; align-items: center; gap: 10px;
+            flex-wrap: wrap; margin-bottom: 8px;
+        }
+        .build-head h4 { font-size: 16px; margin: 0; }
+        .build-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px; color: var(--muted);
         }
 
-        .build-head h4 {
-            color: #667eea;
-            font-size: 1.15em;
-            margin: 0;
+        .price-line {
+            font-family: 'Inter Tight', sans-serif;
+            font-weight: 600;
+            font-size: 19px;
+            margin: 8px 0 2px;
         }
+        .price-recurring { font-size: 13px; color: var(--slate); margin-bottom: 8px; }
 
-        .badge {
-            font-size: 0.75em;
-            padding: 3px 10px;
-            border-radius: 12px;
-            background: #e3e8ff;
-            color: #4a5aad;
-            white-space: nowrap;
-        }
+        .build-item p { font-size: 14px; margin-bottom: 6px; }
+        .build-item .why { color: var(--slate); font-style: italic; font-size: 13.5px; }
+        .build-item .deps { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 
-        .badge.first { background: #d6f5e1; color: #1d7a42; }
-        .badge.next { background: #fff0d4; color: #8a6100; }
-        .badge.later { background: #eceff5; color: #5a6472; }
-        .badge.impact-high { background: #ffe0e6; color: #a32540; }
+        .build-actions { margin-top: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
-        .build-item p {
-            font-size: 0.92em;
-            margin-bottom: 8px;
-        }
-
-        .build-item .why {
-            color: #555;
-            font-style: italic;
-        }
-
-        .build-item .depends {
-            font-size: 0.82em;
-            color: #777;
-        }
-
-        .btn-small {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            padding: 9px 20px;
-            font-size: 0.9em;
-            border-radius: 6px;
-            cursor: pointer;
-            margin-top: 10px;
-        }
-
-        .btn-small:disabled {
-            opacity: 0.55;
-            cursor: not-allowed;
-        }
-
-        .build-status {
-            display: inline-block;
-            margin-left: 10px;
-            font-size: 0.85em;
-            color: #2e9e5b;
-        }
-
-        .build-status.working { color: #8a6100; }
-        .build-status.failed { color: #a32540; }
+        .status { font-size: 13px; color: var(--slate); }
+        .status.ok { color: #1d7a42; }
+        .status.working { color: var(--signal-text); }
+        .status.fail { color: #a32540; }
 
         .built-files {
             margin-top: 10px;
-            font-size: 0.83em;
-            color: #444;
-            background: #fff;
+            background: var(--paper);
             border-radius: 6px;
-            padding: 10px;
+            padding: 12px;
+            font-size: 12.5px;
+        }
+        .built-files code {
+            font-family: 'JetBrains Mono', monospace;
+            background: #ffffff;
+            border: 1px solid var(--stone);
+            padding: 2px 7px;
+            border-radius: 4px;
+            margin: 0 5px 5px 0;
+            display: inline-block;
         }
 
-        .built-files code {
-            background: #eef1fb;
-            padding: 2px 6px;
-            border-radius: 3px;
-            margin-right: 5px;
-            display: inline-block;
-            margin-bottom: 4px;
-        }
-        
-        .actions {
-            display: flex;
-            gap: 15px;
-            justify-content: center;
-            margin-top: 30px;
-        }
-        
-        .projects-list {
-            margin-top: 40px;
-        }
-        
-        .project-item {
-            background: #f8f9ff;
-            padding: 20px;
-            margin: 10px 0;
+        /* Total */
+        .total-box {
+            background: var(--ink);
+            color: var(--bone);
             border-radius: 8px;
-            border-left: 4px solid #667eea;
+            padding: 26px;
+            margin-top: 20px;
+        }
+        .total-box .eyebrow { color: var(--signal); }
+        .total-price { font-family: 'Inter Tight', sans-serif; font-weight: 600; font-size: 28px; }
+        .total-box .sub { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+
+        /* Actions row */
+        .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--stone); }
+
+        /* Clients */
+        .client-item {
+            background: #ffffff;
+            border: 1px solid var(--stone);
+            border-radius: 8px;
+            padding: 18px 20px;
+            margin: 10px 0;
+            transition: transform 200ms ease, border-color 200ms ease;
+        }
+        .client-item:hover { transform: translateY(-2px); border-color: var(--ink); }
+        .client-item h3 { font-size: 16px; margin-bottom: 2px; }
+        .client-item .biz { color: var(--slate); font-size: 13.5px; margin-bottom: 10px; }
+        .run-row { display: flex; flex-wrap: wrap; gap: 8px; }
+        .run-chip {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            padding: 5px 11px;
+            border: 1px solid var(--stone);
+            border-radius: 14px;
             cursor: pointer;
-            transition: all 0.3s;
+            background: var(--paper);
+            transition: border-color 160ms ease;
         }
-        
-        .project-item:hover {
-            transform: translateX(5px);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
-        }
-        
-        .project-item h3 {
-            color: #667eea;
-            margin-bottom: 5px;
-        }
-        
-        .project-item p {
-            color: #666;
-            font-size: 0.9em;
-        }
-        
-        input[type="file"] {
-            display: none;
-        }
-        
-        .hidden {
-            display: none;
+        .run-chip:hover { border-color: var(--ink); }
+
+        .empty { color: var(--slate); font-size: 14px; }
+
+        @media (max-width: 720px) {
+            .wrap { padding: 0 24px; }
+            .panel { padding: 22px; }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>🚀 SignalFlow</h1>
-            <p class="subtitle">Client Automation Pipeline</p>
-        </header>
-        
-        <div class="card upload-section">
-            <h2>Upload Meeting Transcript</h2>
-            <p>Drop your transcript file here or click to browse</p>
-            
-            <div class="upload-area" id="uploadArea">
-                <div class="upload-icon">📄</div>
-                <p>Drag & drop your transcript file here</p>
-                <p>or</p>
-                <button class="btn" onclick="document.getElementById('fileInput').click()">
-                    Choose File
-                </button>
+    <header>
+        <div class="wrap">
+            <span class="wordmark">signalflow<span class="chev">&rsaquo;</span></span>
+            <span class="tagline">Discovery call to priced build plan</span>
+        </div>
+    </header>
+
+    <div class="wrap">
+        <div class="panel">
+            <span class="eyebrow">01 / Intake</span>
+            <h2>Upload a transcript</h2>
+            <p class="panel-note">Drop a discovery call transcript. You get requirements, an architecture, a priced build plan, and a client-ready proposal.</p>
+
+            <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+                <p>Drag a transcript here, or click to browse</p>
+                <button class="btn ghost" type="button" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">Choose file</button>
                 <input type="file" id="fileInput" accept=".txt,.md" />
             </div>
-            
-            <div id="fileInfo" class="hidden">
-                <p><strong>Selected:</strong> <span id="fileName"></span></p>
-                <button class="btn" id="processBtn" onclick="processTranscript()">
-                    Process Transcript
-                </button>
+
+            <div id="fileInfo" style="display:none;" class="file-chosen">
+                <span class="fname" id="fileName"></span>
+                <button class="btn accent" id="processBtn" onclick="processTranscript()">Process transcript</button>
             </div>
         </div>
-        
+
         <div class="loading" id="loading">
-            <div class="spinner"></div>
-            <h3>Analyzing transcript and building automation system...</h3>
-            <p>This may take a minute</p>
+            <div class="bar"></div>
+            <h3 id="loadingLabel">Reading the transcript</h3>
+            <p class="empty">Five passes: requirements, architecture, starter code, opportunities, build plan. Takes a few minutes.</p>
         </div>
-        
+
         <div class="results" id="results">
-            <div class="card">
-                <h2>✅ System Generated Successfully!</h2>
-                
-                <div class="section">
-                    <h2>Client Information</h2>
-                    <p><strong>Client:</strong> <span id="clientName"></span></p>
-                    <p><strong>Business Type:</strong> <span id="businessType"></span></p>
-                </div>
-                
-                <div class="section">
-                    <h2>Pain Points Identified</h2>
-                    <ul id="painPoints"></ul>
-                </div>
-                
-                <div class="section">
-                    <h2>Current Tools</h2>
-                    <ul id="currentTools"></ul>
-                </div>
-                
-                <div class="section">
-                    <h2>Desired Automations</h2>
-                    <ul id="desiredAutomations"></ul>
-                </div>
-                
-                <div class="section">
-                    <h2>System Architecture</h2>
-                    <h3 id="systemName"></h3>
-                    <p><strong>Estimated Hours:</strong> <span id="estimatedHours"></span></p>
-                    
-                    <h3>Tech Stack</h3>
-                    <ul id="techStack"></ul>
-                    
-                    <h3>API Integrations</h3>
-                    <ul id="apiIntegrations"></ul>
-                </div>
-                
-                <div class="section">
-                    <h2>💡 Additional Opportunities</h2>
-                    <p class="opportunity-note">AI-suggested ideas beyond what was explicitly discussed - for your review, not automatically scoped into the build above.</p>
+            <div class="panel">
+                <span class="eyebrow">02 / Findings</span>
+                <h2 id="clientName">Client</h2>
+                <p class="panel-note" id="businessType"></p>
 
-                    <h3>Additional AI Agents</h3>
-                    <div class="opportunity-list" id="additionalAgents"></div>
-
-                    <h3>Additional Systems</h3>
-                    <div class="opportunity-list" id="additionalSystems"></div>
-
-                    <h3>AI Assistants</h3>
-                    <div class="opportunity-list" id="aiAssistants"></div>
-
-                    <h3>Other Opportunities</h3>
-                    <div class="opportunity-list" id="otherOpportunities"></div>
-
-                    <h3>Recommended Next Steps</h3>
-                    <ol class="next-steps-list" id="nextSteps"></ol>
+                <div class="section">
+                    <h3>Pain points</h3>
+                    <ul class="plain" id="painPoints"></ul>
                 </div>
 
                 <div class="section">
-                    <h2>🔨 Recommended Build Order</h2>
-                    <p class="opportunity-note">What to actually make, in order, and why. Press Build to generate a ready-to-open project folder with a BUILD.md brief you can hand straight to Claude Code.</p>
-
-                    <div class="rationale-box" id="buildRationale"></div>
-
-                    <button class="btn" id="buildAllBtn" onclick="buildAllRecommended()">
-                        ⚡ Build All Recommended
-                    </button>
-                    <span class="build-status" id="buildAllStatus"></span>
-
-                    <div id="buildList"></div>
+                    <h3>Current tools</h3>
+                    <ul class="plain" id="currentTools"></ul>
                 </div>
 
                 <div class="section">
-                    <h2>Generated Code Files</h2>
-                    <div class="file-list" id="codeFiles"></div>
+                    <h3>What they asked for</h3>
+                    <ul class="plain" id="desiredAutomations"></ul>
                 </div>
-                
+            </div>
+
+            <div class="panel">
+                <span class="eyebrow">03 / System</span>
+                <h2 id="systemName">Architecture</h2>
+                <p class="panel-note">Estimated effort: <span id="estimatedHours"></span></p>
+
+                <div class="section">
+                    <h3>Tech stack</h3>
+                    <div class="pill-row" id="techStack"></div>
+                </div>
+
+                <div class="section">
+                    <h3>Integrations</h3>
+                    <ul class="plain" id="apiIntegrations"></ul>
+                </div>
+            </div>
+
+            <div class="panel">
+                <span class="eyebrow">04 / Beyond the ask</span>
+                <h2>Additional opportunities</h2>
+                <p class="panel-note">Ideas past what was explicitly discussed. For your review, not scoped into the plan below unless you say so.</p>
+
+                <div class="section">
+                    <h3>Agents</h3>
+                    <div class="grid" id="additionalAgents"></div>
+                </div>
+                <div class="section">
+                    <h3>Systems</h3>
+                    <div class="grid" id="additionalSystems"></div>
+                </div>
+                <div class="section">
+                    <h3>Assistants</h3>
+                    <div class="grid" id="aiAssistants"></div>
+                </div>
+                <div class="section">
+                    <h3>Other</h3>
+                    <div class="grid" id="otherOpportunities"></div>
+                </div>
+                <div class="section">
+                    <h3>Suggested next steps</h3>
+                    <ol class="steps" id="nextSteps"></ol>
+                </div>
+            </div>
+
+            <div class="panel">
+                <span class="eyebrow">05 / Build order</span>
+                <h2>What to make, and what it costs</h2>
+                <p class="panel-note">Each piece is priced on its own so a client can start with one. Build generates a ready-to-open folder with a BUILD.md brief for Claude Code.</p>
+
+                <div class="rationale" id="buildRationale"></div>
+
+                <div id="buildList"></div>
+
+                <div class="total-box" id="totalBox" style="display:none;">
+                    <span class="eyebrow">If built together</span>
+                    <div class="total-price" id="totalPrice"></div>
+                    <div class="sub" id="totalRecurring"></div>
+                    <div class="sub" id="totalCount"></div>
+                </div>
+
+                <div class="build-actions" style="margin-top:20px;">
+                    <button class="btn" id="buildAllBtn" onclick="buildAllRecommended()">Build all recommended</button>
+                    <span class="status" id="buildAllStatus"></span>
+                </div>
+            </div>
+
+            <div class="panel">
+                <span class="eyebrow">06 / Deliverables</span>
+                <h2>Documents and files</h2>
+                <p class="panel-note">The proposal goes out before work starts. The welcome packet goes out once they say yes. Both print to PDF from your browser.</p>
+
+                <div class="section">
+                    <h3>Starter code</h3>
+                    <div class="pill-row" id="codeFiles"></div>
+                </div>
+
                 <div class="actions">
-                    <button class="btn" onclick="downloadProject()">
-                        📦 Download Complete Project
-                    </button>
-                    <button class="btn" onclick="generateWelcomePacket()">
-                        📋 Generate Welcome Packet
-                    </button>
-                    <button class="btn" onclick="resetPipeline()">
-                        🔄 Process Another Transcript
-                    </button>
+                    <button class="btn accent" onclick="openProposal()">Open proposal</button>
+                    <button class="btn ghost" onclick="openWelcomePacket()">Open welcome packet</button>
+                    <button class="btn ghost" onclick="downloadProject()">Download everything</button>
+                    <button class="btn ghost" onclick="resetPipeline()">Process another</button>
                 </div>
             </div>
         </div>
-        
-        <div class="card projects-list">
-            <h2>Previous Projects</h2>
-            <div id="projectsList"></div>
+
+        <div class="panel" style="margin-bottom:80px;">
+            <span class="eyebrow">Clients</span>
+            <h2>Previous work</h2>
+            <p class="panel-note">Every client keeps one folder. Each meeting you run adds a dated entry inside it. Nothing is lost when you close this tab.</p>
+            <div id="clientsList"></div>
         </div>
     </div>
-    
+
     <script>
         let currentProjectId = null;
         let selectedFile = null;
-        
-        // Drag and drop
-        const uploadArea = document.getElementById('uploadArea');
+
+        const dropzone = document.getElementById('dropzone');
         const fileInput = document.getElementById('fileInput');
-        
-        uploadArea.addEventListener('dragover', (e) => {
+
+        dropzone.addEventListener('dragover', (e) => {
             e.preventDefault();
-            uploadArea.classList.add('dragover');
+            dropzone.classList.add('dragover');
         });
-        
-        uploadArea.addEventListener('dragleave', () => {
-            uploadArea.classList.remove('dragover');
-        });
-        
-        uploadArea.addEventListener('drop', (e) => {
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+        dropzone.addEventListener('drop', (e) => {
             e.preventDefault();
-            uploadArea.classList.remove('dragover');
-            const files = e.dataTransfer.files;
-            if (files.length > 0) {
-                handleFile(files[0]);
-            }
+            dropzone.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
         });
-        
         fileInput.addEventListener('change', (e) => {
-            if (e.target.files.length > 0) {
-                handleFile(e.target.files[0]);
-            }
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
         });
-        
+
         function handleFile(file) {
             selectedFile = file;
             document.getElementById('fileName').textContent = file.name;
-            document.getElementById('fileInfo').classList.remove('hidden');
+            document.getElementById('fileInfo').style.display = 'flex';
         }
-        
+
         async function processTranscript() {
             if (!selectedFile) return;
-            
+
             const formData = new FormData();
             formData.append('file', selectedFile);
-            
+
             document.getElementById('loading').classList.add('active');
             document.getElementById('results').classList.remove('active');
-            
+            document.getElementById('processBtn').disabled = true;
+
             try {
                 const response = await fetch('/api/upload-transcript', {
                     method: 'POST',
                     body: formData
-                });
-                
-                const data = await response.json();
-                currentProjectId = data.project_id;
-                
-                displayResults(data);
-                
-                document.getElementById('loading').classList.remove('active');
-                document.getElementById('results').classList.add('active');
-                
-            } catch (error) {
-                alert('Error processing transcript: ' + error.message);
-                document.getElementById('loading').classList.remove('active');
-            }
-        }
-        
-        function displayResults(data) {
-            const req = data.requirements;
-            const arch = data.architecture;
-            
-            document.getElementById('clientName').textContent = req.client_name || 'Unknown';
-            document.getElementById('businessType').textContent = req.business_type || 'Unknown';
-            
-            // Lists
-            populateList('painPoints', req.pain_points);
-            populateList('currentTools', req.current_tools);
-            populateList('desiredAutomations', req.desired_automations);
-            populateList('techStack', arch.tech_stack);
-            populateList('apiIntegrations', arch.api_integrations);
-            
-            document.getElementById('systemName').textContent = arch.system_name || 'Automation System';
-            document.getElementById('estimatedHours').textContent = formatEstimatedHours(arch.estimated_hours);
-
-            // Additional opportunities
-            const opp = data.opportunities || {};
-            populateOpportunityList('additionalAgents', opp.additional_agents);
-            populateOpportunityList('additionalSystems', opp.additional_systems);
-            populateOpportunityList('aiAssistants', opp.ai_assistants);
-            populateOpportunityList('otherOpportunities', opp.other_opportunities);
-            populateNextSteps('nextSteps', opp.next_steps);
-
-            // Recommended build order
-            renderBuildPlan(data.build_plan || {}, data.builds || []);
-
-            // Code files
-            const filesContainer = document.getElementById('codeFiles');
-            filesContainer.innerHTML = '';
-            data.code_files.forEach(file => {
-                const div = document.createElement('div');
-                div.className = 'file-item';
-                div.innerHTML = `<strong>${file}</strong><p>Python code file</p>`;
-                filesContainer.appendChild(div);
-            });
-        }
-        
-        function priorityClass(priority) {
-            const p = (priority || '').toLowerCase();
-            if (p.includes('first')) return 'first';
-            if (p.includes('next')) return 'next';
-            return 'later';
-        }
-
-        function renderBuildPlan(plan, existingBuilds) {
-            const rationale = document.getElementById('buildRationale');
-            const list = document.getElementById('buildList');
-            const builds = plan.recommended_builds || [];
-
-            rationale.textContent = plan.build_order_rationale || 'No sequencing rationale provided.';
-
-            const builtBySlug = {};
-            (existingBuilds || []).forEach(b => { builtBySlug[b.name] = b; });
-
-            list.innerHTML = '';
-            document.getElementById('buildAllBtn').disabled = builds.length === 0;
-
-            if (builds.length === 0) {
-                list.innerHTML = '<p style="color:#666;">No build plan available for this project.</p>';
-                return;
-            }
-
-            builds.forEach((item, idx) => {
-                const isStart = plan.start_here && item.name === plan.start_here;
-                const div = document.createElement('div');
-                div.className = 'build-item' + (isStart ? ' start-here' : '');
-
-                const head = document.createElement('div');
-                head.className = 'build-head';
-                const title = document.createElement('h4');
-                title.textContent = `${idx + 1}. ${item.name || 'Untitled'}`;
-                head.appendChild(title);
-
-                if (isStart) {
-                    const startBadge = document.createElement('span');
-                    startBadge.className = 'badge first';
-                    startBadge.textContent = '★ Start here';
-                    head.appendChild(startBadge);
-                }
-                if (item.priority) {
-                    const b = document.createElement('span');
-                    b.className = 'badge ' + priorityClass(item.priority);
-                    b.textContent = item.priority;
-                    head.appendChild(b);
-                }
-                if (item.effort) {
-                    const b = document.createElement('span');
-                    b.className = 'badge';
-                    b.textContent = 'effort: ' + item.effort;
-                    head.appendChild(b);
-                }
-                if (item.impact) {
-                    const b = document.createElement('span');
-                    b.className = 'badge' + (String(item.impact).toLowerCase() === 'high' ? ' impact-high' : '');
-                    b.textContent = 'impact: ' + item.impact;
-                    head.appendChild(b);
-                }
-                div.appendChild(head);
-
-                const what = document.createElement('p');
-                what.textContent = item.what_it_is || '';
-                div.appendChild(what);
-
-                const why = document.createElement('p');
-                why.className = 'why';
-                why.textContent = item.why_now ? `Why now: ${item.why_now}` : '';
-                div.appendChild(why);
-
-                if (item.depends_on && item.depends_on.length > 0) {
-                    const dep = document.createElement('p');
-                    dep.className = 'depends';
-                    dep.textContent = `Depends on: ${item.depends_on.join(', ')}`;
-                    div.appendChild(dep);
-                }
-
-                const status = document.createElement('span');
-                status.className = 'build-status';
-
-                const filesBox = document.createElement('div');
-                filesBox.className = 'built-files';
-                filesBox.style.display = 'none';
-
-                const btn = document.createElement('button');
-                btn.className = 'btn-small';
-                btn.textContent = '🔨 Build This';
-                btn.dataset.name = item.name || '';
-                btn.onclick = () => buildOne(item.name, btn, status, filesBox);
-
-                const existing = builtBySlug[item.name];
-                if (existing) {
-                    showBuiltFiles(filesBox, existing.files);
-                    status.textContent = '✓ Already built';
-                    btn.textContent = '🔄 Rebuild';
-                }
-
-                div.appendChild(btn);
-                div.appendChild(status);
-                div.appendChild(filesBox);
-                list.appendChild(div);
-            });
-        }
-
-        function showBuiltFiles(box, files) {
-            box.innerHTML = '<strong>Generated:</strong><br>' +
-                (files || []).map(f => `<code>${f}</code>`).join('');
-            box.style.display = 'block';
-        }
-
-        async function buildOne(name, btn, status, filesBox) {
-            btn.disabled = true;
-            status.className = 'build-status working';
-            status.textContent = '⏳ Building... (this takes a minute)';
-
-            try {
-                const response = await fetch(`/api/project/${currentProjectId}/build`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name: name })
                 });
 
                 if (!response.ok) {
@@ -754,14 +559,288 @@
                 }
 
                 const data = await response.json();
-                showBuiltFiles(filesBox, data.files);
-                status.className = 'build-status';
-                status.textContent = '✓ Built';
-                btn.textContent = '🔄 Rebuild';
+                currentProjectId = data.project_id;
+                displayResults(data);
+
+                document.getElementById('results').classList.add('active');
+                loadClients();
+            } catch (error) {
+                alert('Could not process the transcript: ' + error.message);
+            } finally {
+                document.getElementById('loading').classList.remove('active');
+                document.getElementById('processBtn').disabled = false;
+            }
+        }
+
+        function displayResults(data) {
+            const req = data.requirements || {};
+            const arch = data.architecture || {};
+            const opp = data.opportunities || {};
+
+            document.getElementById('clientName').textContent = req.client_name || 'Unknown client';
+            document.getElementById('businessType').textContent = req.business_type || '';
+
+            fillList('painPoints', req.pain_points);
+            fillList('currentTools', req.current_tools);
+            fillList('desiredAutomations', req.desired_automations);
+            fillList('apiIntegrations', arch.api_integrations);
+
+            fillPills('techStack', arch.tech_stack);
+            fillPills('codeFiles', data.code_files);
+
+            document.getElementById('systemName').textContent = arch.system_name || 'Architecture';
+            document.getElementById('estimatedHours').textContent = formatHours(arch.estimated_hours);
+
+            fillCards('additionalAgents', opp.additional_agents);
+            fillCards('additionalSystems', opp.additional_systems);
+            fillCards('aiAssistants', opp.ai_assistants);
+            fillCards('otherOpportunities', opp.other_opportunities);
+            fillSteps('nextSteps', opp.next_steps);
+
+            renderBuildPlan(data.build_plan || {}, data.pricing || {}, data.builds || []);
+        }
+
+        function fillList(id, items) {
+            const el = document.getElementById(id);
+            el.innerHTML = '';
+            if (items && items.length) {
+                items.forEach(i => {
+                    const li = document.createElement('li');
+                    li.textContent = typeof i === 'string' ? i : JSON.stringify(i);
+                    el.appendChild(li);
+                });
+            } else {
+                el.innerHTML = '<li class="empty">None identified</li>';
+            }
+        }
+
+        function fillPills(id, items) {
+            const el = document.getElementById(id);
+            el.innerHTML = '';
+            if (items && items.length) {
+                items.forEach(i => {
+                    const s = document.createElement('span');
+                    s.className = 'pill';
+                    s.textContent = i;
+                    el.appendChild(s);
+                });
+            } else {
+                el.innerHTML = '<span class="empty">None identified</span>';
+            }
+        }
+
+        function fillCards(id, items) {
+            const el = document.getElementById(id);
+            el.innerHTML = '';
+            if (!items || !items.length) {
+                el.innerHTML = '<p class="empty">None identified</p>';
+                return;
+            }
+            items.forEach(item => {
+                const d = document.createElement('div');
+                d.className = 'op-card';
+                const h = document.createElement('h4');
+                h.textContent = item.name || 'Untitled';
+                const p = document.createElement('p');
+                p.textContent = item.description || '';
+                const w = document.createElement('p');
+                w.className = 'why';
+                w.textContent = item.why ? 'Why: ' + item.why : '';
+                d.append(h, p, w);
+                el.appendChild(d);
+            });
+        }
+
+        function fillSteps(id, items) {
+            const el = document.getElementById(id);
+            el.innerHTML = '';
+            if (!items || !items.length) {
+                el.innerHTML = '<li class="empty">None identified</li>';
+                return;
+            }
+            items.forEach(item => {
+                const li = document.createElement('li');
+                const s = document.createElement('strong');
+                s.textContent = item.step || 'Step';
+                const r = document.createElement('div');
+                r.className = 'r';
+                r.textContent = item.rationale || '';
+                li.append(s, r);
+                el.appendChild(li);
+            });
+        }
+
+        function formatHours(v) {
+            if (v === null || v === undefined || v === '') return 'Not estimated';
+            if (typeof v === 'object') {
+                return Object.entries(v).map(([k, val]) => `${k}: ${val}`).join(' · ');
+            }
+            return String(v);
+        }
+
+        function priorityPill(p) {
+            const s = (p || '').toLowerCase();
+            if (s.includes('first')) return 'pill dark';
+            if (s.includes('next')) return 'pill accent';
+            return 'pill';
+        }
+
+        function renderBuildPlan(plan, pricing, existingBuilds) {
+            const list = document.getElementById('buildList');
+            const builds = plan.recommended_builds || [];
+            const priced = pricing.items || [];
+            const total = pricing.total || {};
+
+            document.getElementById('buildRationale').textContent =
+                plan.build_order_rationale || 'No sequencing rationale available.';
+
+            const priceByName = {};
+            priced.forEach(p => { priceByName[p.name] = p; });
+
+            const builtByName = {};
+            (existingBuilds || []).forEach(b => { builtByName[b.name] = b; });
+
+            list.innerHTML = '';
+            document.getElementById('buildAllBtn').disabled = builds.length === 0;
+
+            if (!builds.length) {
+                list.innerHTML = '<p class="empty">No build plan for this run.</p>';
+                document.getElementById('totalBox').style.display = 'none';
+                return;
+            }
+
+            builds.forEach((item, idx) => {
+                const p = priceByName[item.name] || {};
+                const isStart = plan.start_here && item.name === plan.start_here;
+
+                const div = document.createElement('div');
+                div.className = 'build-item' + (isStart ? ' start' : '');
+
+                const head = document.createElement('div');
+                head.className = 'build-head';
+
+                const num = document.createElement('span');
+                num.className = 'build-num';
+                num.textContent = String(idx + 1).padStart(2, '0');
+
+                const title = document.createElement('h4');
+                title.textContent = item.name || 'Untitled';
+                head.append(num, title);
+
+                if (isStart) head.appendChild(mkPill('start here', 'pill dark'));
+                if (item.priority) head.appendChild(mkPill(item.priority, priorityPill(item.priority)));
+                if (p.tier) head.appendChild(mkPill(p.tier, 'pill accent'));
+                if (item.effort) head.appendChild(mkPill(item.effort, 'pill'));
+                if (item.impact) head.appendChild(mkPill('impact ' + item.impact, 'pill'));
+                div.appendChild(head);
+
+                if (p.price_display) {
+                    const price = document.createElement('div');
+                    price.className = 'price-line';
+                    price.textContent = p.price_display;
+                    div.appendChild(price);
+                }
+                if (p.recurring) {
+                    const rec = document.createElement('div');
+                    rec.className = 'price-recurring';
+                    rec.textContent = 'Plus ' + p.recurring.display + ' once running';
+                    div.appendChild(rec);
+                }
+
+                const what = document.createElement('p');
+                what.textContent = item.what_it_is || '';
+                div.appendChild(what);
+
+                const why = document.createElement('p');
+                why.className = 'why';
+                why.textContent = item.why_now ? 'Why now: ' + item.why_now : '';
+                div.appendChild(why);
+
+                if (item.depends_on && item.depends_on.length) {
+                    const dep = document.createElement('p');
+                    dep.className = 'deps';
+                    dep.textContent = 'Depends on: ' + item.depends_on.join(', ');
+                    div.appendChild(dep);
+                }
+
+                const actions = document.createElement('div');
+                actions.className = 'build-actions';
+
+                const status = document.createElement('span');
+                status.className = 'status';
+
+                const filesBox = document.createElement('div');
+                filesBox.className = 'built-files';
+                filesBox.style.display = 'none';
+
+                const btn = document.createElement('button');
+                btn.className = 'btn-sm';
+                btn.textContent = 'Build this';
+                btn.dataset.name = item.name || '';
+                btn.onclick = () => buildOne(item.name, btn, status, filesBox);
+
+                const existing = builtByName[item.name];
+                if (existing) {
+                    showFiles(filesBox, existing.files);
+                    status.className = 'status ok';
+                    status.textContent = 'Built';
+                    btn.textContent = 'Rebuild';
+                }
+
+                actions.append(btn, status);
+                div.append(actions, filesBox);
+                list.appendChild(div);
+            });
+
+            if (total.price_display) {
+                document.getElementById('totalBox').style.display = 'block';
+                document.getElementById('totalPrice').textContent = total.price_display;
+                document.getElementById('totalRecurring').textContent =
+                    total.recurring_display ? 'Plus ' + total.recurring_display + ' ongoing' : '';
+                document.getElementById('totalCount').textContent =
+                    (total.item_count || 0) + ' pieces, priced individually above';
+            } else {
+                document.getElementById('totalBox').style.display = 'none';
+            }
+        }
+
+        function mkPill(text, cls) {
+            const s = document.createElement('span');
+            s.className = cls;
+            s.textContent = text;
+            return s;
+        }
+
+        function showFiles(box, files) {
+            box.innerHTML = '<strong>Generated</strong><br>' +
+                (files || []).map(f => `<code>${f}</code>`).join('');
+            box.style.display = 'block';
+        }
+
+        async function buildOne(name, btn, status, filesBox) {
+            btn.disabled = true;
+            status.className = 'status working';
+            status.textContent = 'Building, takes a minute';
+
+            try {
+                const response = await fetch(`/api/project/${currentProjectId}/build`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name })
+                });
+                if (!response.ok) {
+                    const err = await response.json().catch(() => ({}));
+                    throw new Error(err.detail || `Server returned ${response.status}`);
+                }
+                const data = await response.json();
+                showFiles(filesBox, data.files);
+                status.className = 'status ok';
+                status.textContent = 'Built';
+                btn.textContent = 'Rebuild';
                 return true;
             } catch (error) {
-                status.className = 'build-status failed';
-                status.textContent = '✗ ' + error.message;
+                status.className = 'status fail';
+                status.textContent = error.message;
                 return false;
             } finally {
                 btn.disabled = false;
@@ -774,170 +853,125 @@
             const items = Array.from(document.querySelectorAll('#buildList .build-item'));
 
             allBtn.disabled = true;
-            let done = 0;
-            let failed = 0;
+            let done = 0, failed = 0;
 
             for (let i = 0; i < items.length; i++) {
                 const item = items[i];
-                const btn = item.querySelector('.btn-small');
-                const status = item.querySelector('.build-status');
+                const btn = item.querySelector('.btn-sm');
+                const status = item.querySelector('.status');
                 const filesBox = item.querySelector('.built-files');
                 const name = btn.dataset.name;
-                if (!name) { continue; }
+                if (!name) continue;
 
-                allStatus.className = 'build-status working';
-                allStatus.textContent = `⏳ Building ${i + 1} of ${items.length}...`;
+                allStatus.className = 'status working';
+                allStatus.textContent = `Building ${i + 1} of ${items.length}`;
 
                 const ok = await buildOne(name, btn, status, filesBox);
-                if (ok) { done++; } else { failed++; }
+                ok ? done++ : failed++;
             }
 
-            allStatus.className = failed > 0 ? 'build-status failed' : 'build-status';
-            allStatus.textContent = failed > 0
+            allStatus.className = failed ? 'status fail' : 'status ok';
+            allStatus.textContent = failed
                 ? `Built ${done}, ${failed} failed`
-                : `✓ All ${done} built`;
+                : `All ${done} built`;
             allBtn.disabled = false;
         }
 
-        function formatEstimatedHours(value) {
-            if (value === null || value === undefined || value === '') return 'N/A';
-            if (typeof value === 'object') {
-                return Object.entries(value)
-                    .map(([key, val]) => `${key}: ${val}`)
-                    .join(', ');
-            }
-            return String(value);
+        function openProposal() {
+            if (!currentProjectId) return;
+            window.open(`/api/project/${currentProjectId}/proposal`, '_blank');
         }
 
-        function parseProjectDate(projectId) {
-            // project ids look like "20260821_150444" (YYYYMMDD_HHMMSS)
-            const match = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$/.exec(projectId);
-            if (!match) return null;
-            const [, year, month, day, hour, minute, second] = match;
-            return new Date(year, month - 1, day, hour, minute, second);
+        function openWelcomePacket() {
+            if (!currentProjectId) return;
+            window.open(`/api/project/${currentProjectId}/welcome-packet`, '_blank');
         }
 
-        function populateList(elementId, items) {
-            const list = document.getElementById(elementId);
-            list.innerHTML = '';
-            if (items && items.length > 0) {
-                items.forEach(item => {
-                    const li = document.createElement('li');
-                    li.textContent = item;
-                    list.appendChild(li);
-                });
-            } else {
-                list.innerHTML = '<li>None identified</li>';
-            }
-        }
-
-        function populateOpportunityList(elementId, items) {
-            const container = document.getElementById(elementId);
-            container.innerHTML = '';
-            if (items && items.length > 0) {
-                items.forEach(item => {
-                    const div = document.createElement('div');
-                    div.className = 'opportunity-item';
-                    const name = document.createElement('strong');
-                    name.textContent = item.name || 'Untitled';
-                    const desc = document.createElement('p');
-                    desc.textContent = item.description || '';
-                    const why = document.createElement('p');
-                    why.className = 'why';
-                    why.textContent = item.why ? `Why: ${item.why}` : '';
-                    div.appendChild(name);
-                    div.appendChild(desc);
-                    div.appendChild(why);
-                    container.appendChild(div);
-                });
-            } else {
-                container.innerHTML = '<p style="color:#666;">None identified</p>';
-            }
-        }
-
-        function populateNextSteps(elementId, items) {
-            const list = document.getElementById(elementId);
-            list.innerHTML = '';
-            if (items && items.length > 0) {
-                items.forEach(item => {
-                    const li = document.createElement('li');
-                    const step = document.createElement('strong');
-                    step.textContent = item.step || 'Step';
-                    const rationale = document.createElement('div');
-                    rationale.textContent = item.rationale || '';
-                    li.appendChild(step);
-                    li.appendChild(rationale);
-                    list.appendChild(li);
-                });
-            } else {
-                list.innerHTML = '<li>None identified</li>';
-            }
-        }
-        
         function downloadProject() {
             if (!currentProjectId) return;
             window.open(`/api/project/${currentProjectId}/download`, '_blank');
         }
-        
-        function generateWelcomePacket() {
-            if (!currentProjectId) return;
-            window.open(`/api/project/${currentProjectId}/welcome-packet`, '_blank');
-        }
-        
+
         function resetPipeline() {
             document.getElementById('results').classList.remove('active');
-            document.getElementById('fileInfo').classList.add('hidden');
+            document.getElementById('fileInfo').style.display = 'none';
             selectedFile = null;
             fileInput.value = '';
             currentProjectId = null;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
-        
-        // Load projects on page load
-        async function loadProjects() {
+
+        async function loadClients() {
             try {
-                const response = await fetch('/api/projects');
+                const response = await fetch('/api/clients');
                 const data = await response.json();
-                
-                const container = document.getElementById('projectsList');
+                const container = document.getElementById('clientsList');
                 container.innerHTML = '';
-                
-                if (data.projects.length === 0) {
-                    container.innerHTML = '<p style="text-align:center; color:#666;">No projects yet. Upload a transcript to get started!</p>';
+
+                if (!data.clients || !data.clients.length) {
+                    container.innerHTML = '<p class="empty">No clients yet. Upload a transcript to start.</p>';
                     return;
                 }
-                
-                data.projects.forEach(project => {
+
+                data.clients.forEach(c => {
                     const div = document.createElement('div');
-                    div.className = 'project-item';
-                    const projectDate = parseProjectDate(project.created);
-                    const dateLabel = projectDate ? projectDate.toLocaleDateString() : 'Unknown date';
-                    div.innerHTML = `
-                        <h3>${project.client}</h3>
-                        <p>${project.business} • ${dateLabel}</p>
-                    `;
-                    div.onclick = () => viewProject(project.id);
+                    div.className = 'client-item';
+
+                    const h = document.createElement('h3');
+                    h.textContent = c.name;
+
+                    const biz = document.createElement('div');
+                    biz.className = 'biz';
+                    biz.textContent = truncate(c.business, 150) +
+                        ` · ${c.run_count} ${c.run_count === 1 ? 'run' : 'runs'}`;
+
+                    const rows = document.createElement('div');
+                    rows.className = 'run-row';
+                    c.runs.forEach(r => {
+                        const chip = document.createElement('span');
+                        chip.className = 'run-chip';
+                        chip.textContent = formatRunDate(r.run_id);
+                        chip.onclick = () => viewProject(r.project_id);
+                        rows.appendChild(chip);
+                    });
+
+                    div.append(h, biz, rows);
                     container.appendChild(div);
                 });
-                
             } catch (error) {
-                console.error('Error loading projects:', error);
+                console.error('Could not load clients:', error);
             }
         }
-        
+
+        function truncate(s, n) {
+            if (!s) return '';
+            return s.length > n ? s.slice(0, n).trim() + '…' : s;
+        }
+
+        function formatRunDate(runId) {
+            const m = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$/.exec(runId);
+            if (!m) return runId;
+            const [, y, mo, d, h, mi] = m;
+            const dt = new Date(y, mo - 1, d, h, mi);
+            return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) +
+                ' · ' + dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        }
+
         async function viewProject(projectId) {
             try {
                 const response = await fetch(`/api/project/${projectId}`);
+                if (!response.ok) throw new Error(`Server returned ${response.status}`);
                 const data = await response.json();
                 currentProjectId = projectId;
                 displayResults(data);
                 document.getElementById('results').classList.add('active');
-                window.scrollTo(0, document.getElementById('results').offsetTop);
+                document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
             } catch (error) {
-                alert('Error loading project: ' + error.message);
+                alert('Could not load that run: ' + error.message);
             }
         }
-        
-        loadProjects();
+
+        loadClients();
     </script>
 </body>
 </html>
