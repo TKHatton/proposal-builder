@@ -290,6 +290,15 @@
 
         .build-item p { font-size: 14px; margin-bottom: 6px; }
         .build-item .why { color: var(--slate); font-style: italic; font-size: 13.5px; }
+        .build-item .example-moment {
+            background: var(--paper);
+            border-left: 2px solid var(--signal);
+            border-radius: 4px;
+            padding: 8px 12px;
+            font-size: 13.5px;
+            font-style: italic;
+            margin-bottom: 6px;
+        }
         .build-item .deps { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 
         .build-actions { margin-top: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -491,6 +500,15 @@
                 <div class="section">
                     <h3>Starter code</h3>
                     <div class="pill-row" id="codeFiles"></div>
+                </div>
+
+                <div class="section">
+                    <h3>Discount (optional, applies to the proposal only)</h3>
+                    <label style="font-size:13px; color:var(--slate); display:flex; align-items:center; gap:10px;">
+                        <input type="number" id="discountPercent" min="0" max="100" step="1" value="0"
+                               style="width:70px; padding:8px; border:1px solid var(--stone); border-radius:5px; font-family:'JetBrains Mono',monospace;">
+                        % off one-time build price - leave at 0 for standard rates. Never changes what's stored, only what this proposal shows.
+                    </label>
                 </div>
 
                 <div class="actions">
@@ -751,6 +769,13 @@
                 what.textContent = item.what_it_is || '';
                 div.appendChild(what);
 
+                if (item.example_moment) {
+                    const ex = document.createElement('p');
+                    ex.className = 'example-moment';
+                    ex.textContent = '"' + item.example_moment + '"';
+                    div.appendChild(ex);
+                }
+
                 const why = document.createElement('p');
                 why.className = 'why';
                 why.textContent = item.why_now ? 'Why now: ' + item.why_now : '';
@@ -888,7 +913,9 @@
 
         function openProposal() {
             if (!currentProjectId) return;
-            window.open(`/api/project/${currentProjectId}/proposal`, '_blank');
+            const pct = parseFloat(document.getElementById('discountPercent').value) || 0;
+            const params = pct > 0 ? `?discount=${encodeURIComponent(pct)}` : '';
+            window.open(`/api/project/${currentProjectId}/proposal${params}`, '_blank');
         }
 
         function openWelcomePacket() {

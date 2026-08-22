@@ -122,6 +122,26 @@ def _audit(html: str) -> _MarkupAuditor:
     return auditor
 
 
+def _clean_bundle() -> dict:
+    """A bundle with no attacker-controlled content, so its audit result is
+    the baseline of legitimate static handlers (e.g. our own PDF button's
+    onclick) that a poisoned render is allowed to also contain."""
+    return _poisoned_bundle("ordinary text, nothing unusual")
+
+
+def _baseline(generator_fn):
+    return _audit(generator_fn(_clean_bundle()))
+
+
+def _assert_no_new_risk(payload_audit: _MarkupAuditor, baseline_audit: _MarkupAuditor, payload: str, label: str):
+    new_elements = set(payload_audit.script_elements) - set(baseline_audit.script_elements)
+    new_handlers = set(payload_audit.event_handlers) - set(baseline_audit.event_handlers)
+    new_urls = set(payload_audit.js_urls) - set(baseline_audit.js_urls)
+    assert not new_elements, f"{label} introduced elements {new_elements} from {payload!r}"
+    assert not new_handlers, f"{label} introduced handlers {new_handlers} from {payload!r}"
+    assert not new_urls, f"{label} introduced javascript: urls {new_urls} from {payload!r}"
+
+
 def _poisoned_bundle(payload: str) -> dict:
     return {
         "requirements": {
@@ -161,18 +181,16 @@ def _poisoned_bundle(payload: str) -> dict:
 
 @pytest.mark.parametrize("payload", XSS_PAYLOADS)
 def test_proposal_escapes_injected_markup(payload):
+    baseline = _baseline(proposal.generate_proposal)
     audit = _audit(proposal.generate_proposal(_poisoned_bundle(payload)))
-    assert not audit.script_elements, f"proposal built elements {audit.script_elements} from {payload!r}"
-    assert not audit.event_handlers, f"proposal built handlers {audit.event_handlers} from {payload!r}"
-    assert not audit.js_urls, f"proposal built javascript: urls from {payload!r}"
+    _assert_no_new_risk(audit, baseline, payload, "proposal")
 
 
 @pytest.mark.parametrize("payload", XSS_PAYLOADS)
 def test_welcome_packet_escapes_injected_markup(payload):
+    baseline = _baseline(welcome_packet.generate_welcome_packet)
     audit = _audit(welcome_packet.generate_welcome_packet(_poisoned_bundle(payload)))
-    assert not audit.script_elements, f"packet built elements {audit.script_elements} from {payload!r}"
-    assert not audit.event_handlers, f"packet built handlers {audit.event_handlers} from {payload!r}"
-    assert not audit.js_urls, f"packet built javascript: urls from {payload!r}"
+    _assert_no_new_risk(audit, baseline, payload, "welcome packet")
 
 
 def test_auditor_would_catch_an_unescaped_document():

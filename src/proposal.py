@@ -5,6 +5,7 @@ Goes out before any work is agreed to - never claims work is already done.
 """
 
 from datetime import datetime
+from urllib.parse import quote
 from branding import FONT_LINKS, BASE_CSS, esc
 
 
@@ -27,13 +28,18 @@ def _option_card(build_item: dict, priced_item: dict) -> str:
     name = esc(build_item.get("name", "Untitled"))
     what = esc(build_item.get("what_it_is", ""))
     why = esc(build_item.get("why_now", ""))
+    example = esc(build_item.get("example_moment", ""))
+    effort = esc(build_item.get("effort", ""))
     tier = esc(priced_item.get("tier", "layer"))
     price = esc(priced_item.get("price_display", ""))
+    list_price = esc(priced_item.get("list_price_display", ""))
+    list_price_html = f'<span class="list-price">{list_price}</span> ' if list_price else ""
     recurring = priced_item.get("recurring")
     recurring_html = (
         f'<p class="recurring">Plus {esc(recurring["display"])} once it is running.</p>'
         if recurring else ""
     )
+    effort_html = f'<p class="effort">Turnaround: {effort}</p>' if effort else ""
 
     return f"""
         <div class="option-card">
@@ -41,9 +47,11 @@ def _option_card(build_item: dict, priced_item: dict) -> str:
                 <h3>{name}</h3>
                 <span class="{_tier_pill_class(priced_item.get("tier", "layer"))}">{tier}</span>
             </div>
-            <p class="option-price">{price}</p>
+            <p class="option-price">{list_price_html}{price}</p>
             {recurring_html}
+            {effort_html}
             <p>{what}</p>
+            {f'<p class="option-example">"{example}"</p>' if example else ''}
             <p class="option-why">{why}</p>
         </div>
     """
@@ -73,8 +81,28 @@ def generate_proposal(project_data: dict) -> str:
         if total.get("recurring_display") else ""
     )
 
+    total_list_price_html = (
+        f'<p class="total-list-price">{esc(total.get("list_price_display", ""))}</p>'
+        if total.get("list_price_display") else ""
+    )
+    discount_banner_html = (
+        f'<div class="discount-banner">{esc(total.get("discount_label", ""))}</div>'
+        if total.get("discount_label") else ""
+    )
+
     now = datetime.now()
     today = f"{now.strftime('%B')} {now.day}, {now.strftime('%Y')}"
+
+    email_subject = f"Proposal: {req.get('client_name', 'there')}"
+    email_body = (
+        f"Hi {req.get('client_name', 'there')},\n\n"
+        f"Attached is a proposal based on our conversation. It's broken into pieces "
+        f"you can start with individually rather than all at once"
+        + (f" - I'd recommend starting with {build_plan.get('start_here', '')}" if build_plan.get('start_here') else "")
+        + f", but take a look and let me know what stands out to you.\n\n"
+        f"Happy to walk through any of it on a call.\n\n"
+    )
+    mailto_href = f"mailto:?subject={quote(email_subject)}&body={quote(email_body)}"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -148,6 +176,17 @@ def generate_proposal(project_data: dict) -> str:
         }}
 
         .recurring {{ font-size: 13px; color: var(--slate); margin-bottom: 8px; }}
+        .effort {{ font-size: 13px; color: var(--slate); margin-bottom: 8px; font-family: 'JetBrains Mono', monospace; }}
+
+        .option-example {{
+            background: var(--paper);
+            border-left: 2px solid var(--signal);
+            border-radius: 4px;
+            padding: 10px 14px;
+            font-size: 14px;
+            font-style: italic;
+            margin-bottom: 8px;
+        }}
 
         .option-why {{ color: var(--slate); font-size: 14px; font-style: italic; }}
 
@@ -163,6 +202,30 @@ def generate_proposal(project_data: dict) -> str:
         .total-box .total-price {{ font-family: 'Inter Tight', sans-serif; font-weight: 600; font-size: 30px; }}
         .total-box .total-recurring {{ color: var(--muted); font-size: 14px; margin-top: 6px; }}
         .total-box p {{ color: var(--bone); }}
+        .total-box .total-list-price {{
+            color: var(--muted);
+            text-decoration: line-through;
+            font-size: 18px;
+            margin-bottom: 2px;
+        }}
+        .discount-banner {{
+            display: inline-block;
+            margin-top: 14px;
+            background: var(--signal);
+            color: var(--bone);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 5px 12px;
+            border-radius: 12px;
+        }}
+        .list-price {{
+            color: var(--muted);
+            text-decoration: line-through;
+            font-size: 16px;
+            font-weight: 400;
+        }}
 
         .signoff {{
             margin-top: 64px;
@@ -170,10 +233,25 @@ def generate_proposal(project_data: dict) -> str:
             border-top: 1px solid var(--stone);
             color: var(--slate);
         }}
+
+        .toolbar {{
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 28px;
+        }}
+        .toolbar .hint {{ font-size: 13px; color: var(--slate); width: 100%; margin-top: 4px; }}
     </style>
 </head>
 <body>
     <div class="wrap">
+        <div class="toolbar no-print">
+            <button class="btn" onclick="window.print()">Save as PDF</button>
+            <a class="btn" style="background:transparent; color:var(--ink); border:1px solid var(--stone);" href="{mailto_href}">Draft email</a>
+            <span class="hint">Save as PDF first, then draft the email and attach the PDF - mailto links can't attach files for you.</span>
+        </div>
+
         <div class="masthead">
             <span class="eyebrow">Proposal</span>
             <h1>{client_name}</h1>
@@ -202,9 +280,11 @@ def generate_proposal(project_data: dict) -> str:
 
             <div class="total-box">
                 <span class="eyebrow">If built together</span>
+                {total_list_price_html}
                 <p class="total-price">{esc(total.get('price_display', 'N/A'))}</p>
                 {total_recurring_html}
                 <p style="margin-top:10px; color: var(--muted);">{int(total.get('item_count', 0) or 0)} pieces, priced individually above.</p>
+                {discount_banner_html}
             </div>
         </div>
 

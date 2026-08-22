@@ -595,6 +595,7 @@ Return a JSON object with:
    - "name": short name of the thing to build
    - "what_it_is": one sentence describing it
    - "why_now": why it belongs at this position in the order, referencing this client's situation
+   - "example_moment": one concrete, vivid sentence showing this in use in the client's actual day (e.g. a specific message they'd get, a specific screen they'd see) - written for a non-technical client who has trouble articulating what they want, to help them react and refine rather than stare at a blank page
    - "priority": one of "build first", "build next", "build later"
    - "effort": rough effort, e.g. "small (1-2 days)", "medium (1-2 weeks)", "large (3+ weeks)"
    - "impact": one of "high", "medium", "low"
@@ -976,15 +977,23 @@ async def get_welcome_packet(project_id: str):
 
 
 @app.get("/api/project/{project_id:path}/proposal")
-async def get_proposal(project_id: str):
+async def get_proposal(project_id: str, discount: float = 0, discount_label: str = ""):
     """Generate the pre-sale client proposal HTML - priced options, plain
-    English, meant to go out before any work is agreed to."""
+    English, meant to go out before any work is agreed to.
+
+    discount is a one-off, per-send adjustment (e.g. a founding-client
+    rate) applied only to this rendered document - the stored pricing.json
+    and the dashboard always show true rates.
+    """
     project_dir = resolve_run_dir(project_id)
 
     if not project_dir.exists():
         raise HTTPException(status_code=404, detail="Project not found")
 
     bundle = _load_project_bundle(project_dir)
+    if discount:
+        bundle = dict(bundle)
+        bundle["pricing"] = price_build_plan(bundle["build_plan"], discount_percent=discount, discount_label=discount_label)
     html = generate_proposal(bundle)
 
     proposal_path = project_dir / "proposal.html"

@@ -96,10 +96,30 @@ def price_build_item(item: dict) -> dict:
     }
 
 
-def price_build_plan(build_plan: dict) -> dict:
-    """Price every item in a build plan, plus a total if built together."""
+def price_build_plan(build_plan: dict, discount_percent: float = 0, discount_label: str = "") -> dict:
+    """Price every item in a build plan, plus a total if built together.
+
+    discount_percent applies to one-time build cost only, not recurring
+    monthly cost - recurring numbers largely pass through real ongoing
+    costs (hosting, SMS, API usage), which don't get cheaper for a
+    discounted client.
+    """
+    discount_percent = max(0, min(100, discount_percent or 0))
+    multiplier = 1 - (discount_percent / 100)
+
     items = build_plan.get("recommended_builds") or []
-    priced_items = [price_build_item(item) for item in items]
+    priced_items = []
+    for item in items:
+        priced = price_build_item(item)
+        if discount_percent:
+            priced["list_price_low"] = priced["price_low"]
+            priced["list_price_high"] = priced["price_high"]
+            priced["list_price_display"] = priced["price_display"]
+            priced["price_low"] = round(priced["price_low"] * multiplier)
+            priced["price_high"] = round(priced["price_high"] * multiplier)
+            priced["price_display"] = _format_range(priced["price_low"], priced["price_high"])
+            priced["discount_percent"] = discount_percent
+        priced_items.append(priced)
 
     total_low = sum(p["price_low"] for p in priced_items)
     total_high = sum(p["price_high"] for p in priced_items)
@@ -108,17 +128,28 @@ def price_build_plan(build_plan: dict) -> dict:
     recurring_low = sum(p["recurring"]["low"] for p in recurring_items)
     recurring_high = sum(p["recurring"]["high"] for p in recurring_items)
 
+    total = {
+        "price_low": total_low,
+        "price_high": total_high,
+        "price_display": _format_range(total_low, total_high),
+        "recurring_low": recurring_low,
+        "recurring_high": recurring_high,
+        "recurring_display": _format_range(recurring_low, recurring_high, "/mo") if recurring_items else None,
+        "item_count": len(priced_items),
+    }
+
+    if discount_percent:
+        list_low = sum(p["list_price_low"] for p in priced_items)
+        list_high = sum(p["list_price_high"] for p in priced_items)
+        total["list_price_low"] = list_low
+        total["list_price_high"] = list_high
+        total["list_price_display"] = _format_range(list_low, list_high)
+        total["discount_percent"] = discount_percent
+        total["discount_label"] = discount_label or f"{discount_percent:g}% discount"
+
     return {
         "items": priced_items,
-        "total": {
-            "price_low": total_low,
-            "price_high": total_high,
-            "price_display": _format_range(total_low, total_high),
-            "recurring_low": recurring_low,
-            "recurring_high": recurring_high,
-            "recurring_display": _format_range(recurring_low, recurring_high, "/mo") if recurring_items else None,
-            "item_count": len(priced_items),
-        },
+        "total": total,
         "tier_reference": {
             tier: f"{_format_range(low, high)} - {TIER_DESCRIPTIONS[tier]}"
             for tier, (low, high) in TIER_RANGES.items()
