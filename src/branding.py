@@ -5,6 +5,21 @@ Shared Digital Jaywalking visual identity for generated client documents
 Source of truth: CORE/1-VENTURES/Digital-Jaywalking/digital-jaywalking.md
 """
 
+import html
+
+
+def esc(value) -> str:
+    """Escape a value for safe interpolation into generated HTML.
+
+    Everything rendered into a document originates, however indirectly,
+    from an uploaded transcript we do not control. Escaping here is what
+    stops a transcript from planting script into a document that gets
+    opened in a browser or emailed to a client.
+    """
+    if value is None:
+        return ""
+    return html.escape(str(value), quote=True)
+
 COLORS = {
     "bone": "#FAFAF7",
     "paper": "#F0EEE6",

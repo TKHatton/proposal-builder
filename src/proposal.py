@@ -5,13 +5,13 @@ Goes out before any work is agreed to - never claims work is already done.
 """
 
 from datetime import datetime
-from branding import FONT_LINKS, BASE_CSS
+from branding import FONT_LINKS, BASE_CSS, esc
 
 
 def _bullets(items: list) -> str:
     if not items:
         return "<li>Nothing specific noted.</li>"
-    return "".join(f"<li>{item}</li>" for item in items)
+    return "".join(f"<li>{esc(item)}</li>" for item in items)
 
 
 def _tier_pill_class(tier: str) -> str:
@@ -24,19 +24,22 @@ def _tier_pill_class(tier: str) -> str:
 
 
 def _option_card(build_item: dict, priced_item: dict) -> str:
-    name = build_item.get("name", "Untitled")
-    what = build_item.get("what_it_is", "")
-    why = build_item.get("why_now", "")
-    tier = priced_item.get("tier", "layer")
-    price = priced_item.get("price_display", "")
+    name = esc(build_item.get("name", "Untitled"))
+    what = esc(build_item.get("what_it_is", ""))
+    why = esc(build_item.get("why_now", ""))
+    tier = esc(priced_item.get("tier", "layer"))
+    price = esc(priced_item.get("price_display", ""))
     recurring = priced_item.get("recurring")
-    recurring_html = f'<p class="recurring">Plus {recurring["display"]} once it is running.</p>' if recurring else ""
+    recurring_html = (
+        f'<p class="recurring">Plus {esc(recurring["display"])} once it is running.</p>'
+        if recurring else ""
+    )
 
     return f"""
         <div class="option-card">
             <div class="option-head">
                 <h3>{name}</h3>
-                <span class="{_tier_pill_class(tier)}">{tier}</span>
+                <span class="{_tier_pill_class(priced_item.get("tier", "layer"))}">{tier}</span>
             </div>
             <p class="option-price">{price}</p>
             {recurring_html}
@@ -51,14 +54,14 @@ def generate_proposal(project_data: dict) -> str:
     build_plan = project_data.get("build_plan", {}) or {}
     pricing = project_data.get("pricing", {}) or {}
 
-    client_name = req.get("client_name", "there")
-    business_type = req.get("business_type", "")
+    client_name = esc(req.get("client_name", "there"))
+    business_type = esc(req.get("business_type", ""))
     pain_points = req.get("pain_points", [])
     recommended_builds = build_plan.get("recommended_builds", []) or []
     priced_items = pricing.get("items", []) or []
     total = pricing.get("total", {})
-    rationale = build_plan.get("build_order_rationale", "")
-    start_here = build_plan.get("start_here", "")
+    rationale = esc(build_plan.get("build_order_rationale", ""))
+    start_here = esc(build_plan.get("start_here", ""))
 
     options_html = "".join(
         _option_card(build_item, priced_item)
@@ -66,7 +69,7 @@ def generate_proposal(project_data: dict) -> str:
     )
 
     total_recurring_html = (
-        f'<p class="total-recurring">Plus {total["recurring_display"]} for anything running on an ongoing basis.</p>'
+        f'<p class="total-recurring">Plus {esc(total["recurring_display"])} for anything running on an ongoing basis.</p>'
         if total.get("recurring_display") else ""
     )
 
@@ -199,9 +202,9 @@ def generate_proposal(project_data: dict) -> str:
 
             <div class="total-box">
                 <span class="eyebrow">If built together</span>
-                <p class="total-price">{total.get('price_display', 'N/A')}</p>
+                <p class="total-price">{esc(total.get('price_display', 'N/A'))}</p>
                 {total_recurring_html}
-                <p style="margin-top:10px; color: var(--muted);">{total.get('item_count', 0)} pieces, priced individually above.</p>
+                <p style="margin-top:10px; color: var(--muted);">{int(total.get('item_count', 0) or 0)} pieces, priced individually above.</p>
             </div>
         </div>
 

@@ -812,8 +812,17 @@
         }
 
         function showFiles(box, files) {
-            box.innerHTML = '<strong>Generated</strong><br>' +
-                (files || []).map(f => `<code>${f}</code>`).join('');
+            // Filenames trace back to model output, so build nodes rather
+            // than interpolating them into markup.
+            box.textContent = '';
+            const label = document.createElement('strong');
+            label.textContent = 'Generated';
+            box.append(label, document.createElement('br'));
+            (files || []).forEach(f => {
+                const c = document.createElement('code');
+                c.textContent = f;
+                box.appendChild(c);
+            });
             box.style.display = 'block';
         }
 

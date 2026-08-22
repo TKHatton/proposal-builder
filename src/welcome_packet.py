@@ -5,24 +5,24 @@ started - sent once a client has agreed to move forward.
 """
 
 from datetime import datetime
-from branding import FONT_LINKS, BASE_CSS
+from branding import FONT_LINKS, BASE_CSS, esc
 
 
 def _bullets(items: list) -> str:
     if not items:
         return "<li>Nothing specific noted yet.</li>"
-    return "".join(f"<li>{item}</li>" for item in items)
+    return "".join(f"<li>{esc(item)}</li>" for item in items)
 
 
 def _step_list(steps: list) -> str:
     if not steps:
         return "<li>Details to follow.</li>"
-    return "".join(f"<li>{step}</li>" for step in steps)
+    return "".join(f"<li>{esc(step)}</li>" for step in steps)
 
 
 def _build_item_card(item: dict) -> str:
-    name = item.get("name", "Untitled")
-    what = item.get("what_it_is", "")
+    name = esc(item.get("name", "Untitled"))
+    what = esc(item.get("what_it_is", ""))
     return f"""
         <div class="build-card">
             <h3>{name}</h3>
@@ -36,14 +36,14 @@ def generate_welcome_packet(project_data: dict) -> str:
     arch = project_data.get("architecture", {}) or {}
     build_plan = project_data.get("build_plan", {}) or {}
 
-    client_name = req.get("client_name", "there")
-    system_name = arch.get("system_name", "Your system")
+    client_name = esc(req.get("client_name", "there"))
+    system_name = esc(arch.get("system_name", "Your system"))
     tech_stack = arch.get("tech_stack", []) or []
     api_integrations = arch.get("api_integrations", []) or []
     implementation_phases = arch.get("implementation_phases", []) or []
     recommended_builds = build_plan.get("recommended_builds", []) or []
 
-    tech_html = "".join(f'<span class="pill">{tech}</span>' for tech in tech_stack) or "<p>Tech stack to be finalized.</p>"
+    tech_html = "".join(f'<span class="pill">{esc(tech)}</span>' for tech in tech_stack) or "<p>Tech stack to be finalized.</p>"
     builds_html = "".join(_build_item_card(item) for item in recommended_builds) or "<p>Build list to follow.</p>"
 
     now = datetime.now()

@@ -1,9 +1,14 @@
-fastapi==0.109.0
-uvicorn==0.27.0
-python-multipart==0.0.6
-jinja2==3.1.3
-anthropic==0.18.1
-python-dotenv==1.0.0
-pydantic==2.5.3
-aiofiles==23.2.1
+fastapi==0.128.0
+uvicorn==0.40.0
+# 0.0.6 and earlier carry ReDoS/resource-exhaustion advisories, and this is
+# the library parsing every uploaded transcript. Keep it current.
+python-multipart==0.0.22
+jinja2==3.1.6
+# claude-sonnet-5 and the thinking parameter both require a modern SDK.
+anthropic==0.86.0
+python-dotenv==1.2.1
+pydantic==2.11.7
 pyyaml==6.0.3
+
+# Security regression suite: python -m pytest tests/ -v
+pytest==9.0.2
