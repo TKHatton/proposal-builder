@@ -10,5 +10,9 @@ python-dotenv==1.2.1
 pydantic==2.11.7
 pyyaml==6.0.3
 
+# PDF export (proposal "Download PDF" button) - headless Chromium render.
+# After installing, also run: playwright install chromium
+playwright==1.59.0
+
 # Security regression suite: python -m pytest tests/ -v
 pytest==9.0.2

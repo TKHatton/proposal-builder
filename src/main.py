@@ -4,10 +4,11 @@ Turns discovery calls into delivered automation systems
 """
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi import Request
+from starlette.concurrency import run_in_threadpool
 import re
 import os
 from pathlib import Path, PurePosixPath
@@ -19,6 +20,7 @@ from dotenv import load_dotenv
 from welcome_packet import generate_welcome_packet
 from proposal import generate_proposal
 from pricing import price_build_plan
+from pdf_export import render_html_to_pdf
 
 load_dotenv()
 
@@ -994,7 +996,7 @@ async def get_proposal(project_id: str, discount: float = 0, discount_label: str
     if discount:
         bundle = dict(bundle)
         bundle["pricing"] = price_build_plan(bundle["build_plan"], discount_percent=discount, discount_label=discount_label)
-    html = generate_proposal(bundle)
+    html = generate_proposal(bundle, project_id=project_id, discount=discount, discount_label=discount_label)
 
     proposal_path = project_dir / "proposal.html"
     with open(proposal_path, "w", encoding="utf-8") as f:
@@ -1005,6 +1007,43 @@ async def get_proposal(project_id: str, discount: float = 0, discount_label: str
         proposal_path,
         media_type="text/html",
         filename=f"{_slugify(project_id)}_proposal.html"
+    )
+
+
+@app.get("/api/project/{project_id:path}/proposal/pdf")
+async def get_proposal_pdf(project_id: str, discount: float = 0, discount_label: str = ""):
+    """Render the pre-sale proposal straight to a PDF file, so there's an
+    actual attachable document without anyone running their browser's print
+    dialog by hand.
+
+    Same discount/discount_label semantics as get_proposal above - applied
+    only to this render, never written to the stored pricing.json.
+    """
+    project_dir = resolve_run_dir(project_id)
+
+    if not project_dir.exists():
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    bundle = _load_project_bundle(project_dir)
+    if discount:
+        bundle = dict(bundle)
+        bundle["pricing"] = price_build_plan(bundle["build_plan"], discount_percent=discount, discount_label=discount_label)
+    html = generate_proposal(bundle, project_id=project_id, discount=discount, discount_label=discount_label)
+
+    proposal_path = project_dir / "proposal.html"
+    with open(proposal_path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    pdf_bytes = await run_in_threadpool(render_html_to_pdf, html)
+
+    pdf_path = project_dir / "proposal.pdf"
+    with open(pdf_path, "wb") as f:
+        f.write(pdf_bytes)
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{_slugify(project_id)}_proposal.pdf"'}
     )
 
 

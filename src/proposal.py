@@ -57,7 +57,7 @@ def _option_card(build_item: dict, priced_item: dict) -> str:
     """
 
 
-def generate_proposal(project_data: dict) -> str:
+def generate_proposal(project_data: dict, project_id: str = "", discount: float = 0, discount_label: str = "") -> str:
     req = project_data.get("requirements", {})
     build_plan = project_data.get("build_plan", {}) or {}
     pricing = project_data.get("pricing", {}) or {}
@@ -103,6 +103,10 @@ def generate_proposal(project_data: dict) -> str:
         f"Happy to walk through any of it on a call.\n\n"
     )
     mailto_href = f"mailto:?subject={quote(email_subject)}&body={quote(email_body)}"
+
+    pdf_href = f"/api/project/{quote(project_id)}/proposal/pdf"
+    if discount:
+        pdf_href += f"?discount={discount}&discount_label={quote(discount_label)}"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -247,9 +251,10 @@ def generate_proposal(project_data: dict) -> str:
 <body>
     <div class="wrap">
         <div class="toolbar no-print">
-            <button class="btn" onclick="window.print()">Save as PDF</button>
+            <a class="btn" href="{pdf_href}" download>Download PDF</a>
+            <button class="btn" style="background:transparent; color:var(--ink); border:1px solid var(--stone);" onclick="window.print()">Print</button>
             <a class="btn" style="background:transparent; color:var(--ink); border:1px solid var(--stone);" href="{mailto_href}">Draft email</a>
-            <span class="hint">Save as PDF first, then draft the email and attach the PDF - mailto links can't attach files for you.</span>
+            <span class="hint">Download the PDF first, then draft the email and attach it - mailto links can't attach files for you.</span>
         </div>
 
         <div class="masthead">
