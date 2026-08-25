@@ -1,10 +1,10 @@
-# 🚀 SignalFlow - Client Automation Pipeline
+# 🚀 Proposal Builder - Client Automation Pipeline
 
 Transform discovery calls into delivered automation systems in minutes, not days.
 
 ## What It Does
 
-SignalFlow takes your meeting transcripts and automatically:
+Proposal Builder takes your meeting transcripts and automatically:
 1. **Analyzes** the conversation to extract client requirements
 2. **Designs** a Python-based automation architecture
 3. **Generates** production-ready code
