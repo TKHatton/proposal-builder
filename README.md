@@ -123,6 +123,16 @@ ANTHROPIC_API_KEY=sk-ant-...
 - [ ] Multi-agent pipelines
 - [ ] Voice-to-transcript integration
 
+## Parking Lot
+
+- **Stripe payment link on the proposal page.** Parked 2026-09-11: not
+  worth building until the workflow has run with paying clients, since pricing
+  is a negotiated total rather than a fixed number and a static Stripe link
+  doesn't map to that cleanly. Revisit once about 4 clients have gone through
+  this system. When it's time, the simplest fit is a single Stripe Payment
+  Link with "customer can adjust the amount" turned on, added as a button
+  next to Download PDF / Draft email on the proposal page.
+
 ## For Tomorrow's Meeting
 
 This is ready to demo:
